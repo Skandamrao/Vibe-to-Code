@@ -1,31 +1,17 @@
-import { defineConfig } from 'vite';
-import path from 'path';
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
-  // ─── Dev Server ──────────────────────────────────────────────
+  plugins: [react(), tailwindcss()],
   server: {
     port: 3000,
-    open: true, // auto-open browser on `npm run dev`
-  },
-
-  // ─── Path Aliases ────────────────────────────────────────────
-  // Use @ as a shorthand for the src/ directory in imports:
-  //   import { formatDate } from '@/utils/formatters';
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
+    open: true,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
     },
   },
-
-  // ─── Build Options ───────────────────────────────────────────
-  build: {
-    outDir: 'dist',
-    sourcemap: true,
-  },
-
-  // ─── Test Configuration ──────────────────────────────────────
-  test: {
-    globals: true,
-    environment: 'jsdom',
-  },
-});
+})

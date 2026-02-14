@@ -1,0 +1,93 @@
+/* ──────────────────────────────────────────────────────────
+   useProjectNavigation
+   Manages the map explorer state: current root node,
+   selected node, path stack (breadcrumbs), and project
+   loading.
+   ────────────────────────────────────────────────────────── */
+
+import { useState, useCallback, useMemo } from 'react';
+import mockProjectTree from '../data/mockProjectTree';
+
+/**
+ * @returns {{
+ *   tree:          object|null,
+ *   currentRoot:   object|null,
+ *   selectedNode:  object|null,
+ *   pathStack:     object[],
+ *   isLoaded:      boolean,
+ *   loadProject:   () => void,
+ *   selectNode:    (node: object) => void,
+ *   drillInto:     (node: object) => void,
+ *   navigateTo:    (depth: number) => void,
+ * }}
+ */
+export default function useProjectNavigation() {
+    const [tree, setTree] = useState(null);
+    const [currentRoot, setCurrentRoot] = useState(null);
+    const [selectedNode, setSelectedNode] = useState(null);
+    const [pathStack, setPathStack] = useState([]);
+
+    const isLoaded = tree !== null;
+
+    // ── Load the mock project (future: fetch from backend API) ──
+    const loadProject = useCallback(() => {
+        /* TODO: Replace with API call:
+           const data = await api.get('/api/project-tree');
+           setTree(data); */
+        setTree(mockProjectTree);
+        setCurrentRoot(mockProjectTree);
+        setSelectedNode(mockProjectTree);
+        setPathStack([mockProjectTree]);
+    }, []);
+
+    // ── Select a node (show in detail panel) ────────────────────
+    const selectNode = useCallback((node) => {
+        setSelectedNode(node);
+    }, []);
+
+    // ── Drill into a folder (zoom the map to its children) ──────
+    const drillInto = useCallback((node) => {
+        if (node.type !== 'folder' || !node.children?.length) return;
+        setCurrentRoot(node);
+        setSelectedNode(node);
+        setPathStack((prev) => {
+            // If the node is already in the stack, slice to it
+            const existingIdx = prev.findIndex((n) => n.id === node.id);
+            if (existingIdx >= 0) return prev.slice(0, existingIdx + 1);
+            return [...prev, node];
+        });
+    }, []);
+
+    // ── Navigate to a specific depth in the breadcrumb path ─────
+    const navigateTo = useCallback(
+        (depth) => {
+            setPathStack((prev) => {
+                const newStack = prev.slice(0, depth + 1);
+                const target = newStack[newStack.length - 1];
+                setCurrentRoot(target);
+                setSelectedNode(target);
+                return newStack;
+            });
+        },
+        [],
+    );
+
+    // ── Breadcrumb items ────────────────────────────────────────
+    const breadcrumbs = useMemo(
+        () => pathStack.map((node, i) => ({ ...node, depth: i })),
+        [pathStack],
+    );
+
+    return {
+        tree,
+        currentRoot,
+        selectedNode,
+        pathStack,
+        breadcrumbs,
+        isLoaded,
+        loadProject,
+        selectNode,
+        drillInto,
+        navigateTo,
+    };
+}

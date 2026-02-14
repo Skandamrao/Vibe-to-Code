@@ -15,9 +15,16 @@ class Settings(BaseSettings):
     debug: bool = False
 
     # CORS — comma-separated origins
-    cors_origins: str = "http://localhost:3000,http://localhost:5173"
+    cors_origins: str = "http://localhost:3000,http://localhost:3001,http://localhost:5173"
 
-    # Database (add when ready)
+    # Google Gemini
+    gemini_api_key: str = ""
+
+    # Sandbox
+    sandbox_timeout: int = 5          # seconds
+    max_code_length: int = 5000       # characters
+
+    # Database (future)
     # database_url: str = "sqlite:///./dev.db"
 
     @property
