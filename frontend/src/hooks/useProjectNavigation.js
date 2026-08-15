@@ -27,17 +27,27 @@ export default function useProjectNavigation() {
     const [selectedNode, setSelectedNode] = useState(null);
     const [pathStack, setPathStack] = useState([]);
 
+    const [workspaceId, setWorkspaceId] = useState(null);
+
     const isLoaded = tree !== null;
 
-    // ── Load the mock project (future: fetch from backend API) ──
-    const loadProject = useCallback(() => {
-        /* TODO: Replace with API call:
-           const data = await api.get('/api/project-tree');
-           setTree(data); */
-        setTree(mockProjectTree);
-        setCurrentRoot(mockProjectTree);
-        setSelectedNode(mockProjectTree);
-        setPathStack([mockProjectTree]);
+    // ── Load the loaded project tree and workspace id ──
+    const loadProject = useCallback((payload) => {
+        let loadedTree = null;
+        let wsId = null;
+        if (payload?.tree) {
+            loadedTree = payload.tree;
+            wsId = payload.workspaceId;
+        } else {
+            // fallback for old structure
+            loadedTree = payload || mockProjectTree;
+        }
+
+        setTree(loadedTree);
+        setWorkspaceId(wsId);
+        setCurrentRoot(loadedTree);
+        setSelectedNode(loadedTree);
+        setPathStack([loadedTree]);
     }, []);
 
     // ── Select a node (show in detail panel) ────────────────────
@@ -85,6 +95,7 @@ export default function useProjectNavigation() {
         pathStack,
         breadcrumbs,
         isLoaded,
+        workspaceId,
         loadProject,
         selectNode,
         drillInto,

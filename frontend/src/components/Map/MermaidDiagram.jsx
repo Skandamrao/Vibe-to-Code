@@ -7,6 +7,8 @@
 import { useEffect, useRef, useState, useId } from 'react';
 import mermaid from 'mermaid';
 import { createPortal } from 'react-dom';
+import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
+import html2canvas from 'html2canvas';
 
 mermaid.initialize({
     startOnLoad: false,
@@ -49,6 +51,20 @@ export default function MermaidDiagram({ code }) {
         if (isOpen) window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [isOpen]);
+
+    const handleExport = async (e) => {
+        e.stopPropagation();
+        if (!modalRef.current) return;
+        try {
+            const canvas = await html2canvas(modalRef.current, { backgroundColor: null });
+            const link = document.createElement('a');
+            link.download = 'logic-map.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        } catch (err) {
+            console.error('Export failed:', err);
+        }
+    };
 
     if (error) {
         return (
@@ -99,6 +115,12 @@ export default function MermaidDiagram({ code }) {
                             <h3 className="text-sm font-semibold text-slate-700">Logic Map</h3>
                             <div className="flex items-center gap-2">
                                 <button
+                                    onClick={handleExport}
+                                    className="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors"
+                                >
+                                    ⬇️ Export PNG
+                                </button>
+                                <button
                                     onClick={() => setIsOpen(false)}
                                     className="p-1.5 hover:bg-slate-200 rounded-full text-slate-500 transition-colors"
                                     title="Close (Esc)"
@@ -109,13 +131,23 @@ export default function MermaidDiagram({ code }) {
                         </div>
 
                         {/* Content Area */}
-                        <div className="flex-1 overflow-auto bg-slate-50 p-8 flex items-center justify-center">
-                            <div
-                                ref={modalRef}
-                                className="w-full h-full flex items-center justify-center"
-                                dangerouslySetInnerHTML={{ __html: svgContent }}
-                                style={{ minHeight: '400px' }} // Ensure visibility even if SVG has issues
-                            />
+                        <div className="flex-1 overflow-auto bg-slate-50 relative cursor-grab active:cursor-grabbing">
+                            <TransformWrapper
+                                initialScale={1}
+                                minScale={0.1}
+                                maxScale={8}
+                                centerOnInit={true}
+                                wheel={{ step: 0.1 }}
+                            >
+                                <TransformComponent wrapperClass="!w-full !h-full" contentClass="!w-full !h-full flex items-center justify-center">
+                                    <div
+                                        ref={modalRef}
+                                        className="w-full h-full flex items-center justify-center"
+                                        dangerouslySetInnerHTML={{ __html: svgContent }}
+                                        style={{ minHeight: '400px' }} 
+                                    />
+                                </TransformComponent>
+                            </TransformWrapper>
                         </div>
                     </div>
                 </div>,

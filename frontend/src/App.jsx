@@ -12,6 +12,7 @@ export default function App() {
     selectedNode,
     breadcrumbs,
     isLoaded,
+    workspaceId,
     loadProject,
     selectNode,
     drillInto,
@@ -24,6 +25,7 @@ export default function App() {
       selectedNode={selectedNode}
       breadcrumbs={breadcrumbs}
       isLoaded={isLoaded}
+      workspaceId={workspaceId}
       onLoadProject={loadProject}
       onSelect={selectNode}
       onDrillInto={drillInto}

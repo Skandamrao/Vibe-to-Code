@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 
-export default function TopBar({ onLoadProject, isLoaded }) {
+export default function TopBar({ onLoadProject, isLoaded, onToggleHistory, onOpenSearch, onToggleGlobalChat, onToggleHealthDashboard, onToggleApiExplorer, onToggleSettings }) {
     const [showHelp, setShowHelp] = useState(false);
 
     return (
@@ -22,6 +22,51 @@ export default function TopBar({ onLoadProject, isLoaded }) {
 
             {/* ── Actions ──────────────────────────────────── */}
             <div className="flex items-center gap-3">
+                {/* ── Search & History ──────────────────────────────────── */}
+                <div className="flex items-center gap-2">
+                    {isLoaded && (
+                        <button
+                            onClick={onOpenSearch}
+                            className="flex items-center gap-2 px-3 py-1.5 text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-sm"
+                            title="Global Code Search (Cmd/Ctrl+K)"
+                        >
+                            <span>🔍 Search</span>
+                            <span className="text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-400 ml-1">⌘K</span>
+                        </button>
+                    )}
+                    {isLoaded && (
+                        <button
+                            onClick={onToggleHealthDashboard}
+                            className="flex items-center gap-2 px-3 py-1.5 text-sm font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 hover:border-rose-300 transition-colors shadow-sm"
+                            title="Workspace Health & Security"
+                        >
+                            <span>🩺 Health</span>
+                        </button>
+                    )}
+                    {isLoaded && (
+                        <button
+                            onClick={onToggleApiExplorer}
+                            className="flex items-center gap-2 px-3 py-1.5 text-sm font-semibold text-indigo-600 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 hover:border-indigo-300 transition-colors shadow-sm"
+                            title="API Explorer"
+                        >
+                            <span>🔌 APIs</span>
+                        </button>
+                    )}
+                    {isLoaded && (
+                        <button
+                            onClick={onToggleGlobalChat}
+                            className="px-4 py-2 text-sm font-semibold text-white bg-indigo-500 rounded-lg shadow-sm hover:bg-indigo-600 transition-colors cursor-pointer"
+                        >
+                            💬 AI Chat
+                        </button>
+                    )}
+                    <button
+                        onClick={onToggleHistory}
+                        className="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 rounded-lg shadow-sm hover:bg-slate-200 transition-colors cursor-pointer"
+                    >
+                        🕒 History
+                    </button>
+                </div>
                 <button
                     onClick={onLoadProject}
                     className="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-indigo-500 to-purple-600 rounded-lg shadow-md hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-150 cursor-pointer"
@@ -29,12 +74,19 @@ export default function TopBar({ onLoadProject, isLoaded }) {
                     {isLoaded ? '↻ Reload' : '📂 Load Project'}
                 </button>
 
-                {/* ── Help ────────────────────────────────────── */}
-                <div className="relative">
+                {/* ── Settings & Help ────────────────────────────────────── */}
+                <div className="flex items-center gap-2 relative">
+                    <button
+                        onClick={onToggleSettings}
+                        className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 text-sm transition-colors cursor-pointer"
+                        title="Workspace Settings"
+                    >
+                        ⚙️
+                    </button>
                     <button
                         onClick={() => setShowHelp(!showHelp)}
                         className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 text-sm transition-colors cursor-pointer"
-                        aria-label="Help"
+                        title="Help"
                     >
                         ?
                     </button>

@@ -6,11 +6,20 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from contextlib import asynccontextmanager
+
 from app.config import settings
-from app.routes import example
-from app.routers import project, debug
+from app.routers import project, debug, history, chat, workspace, analysis, refactor
 from app.routers import flowchart_router
 from app.middleware.logger import LoggerMiddleware
+from app.database import engine, Base
+from app.models import db_models  # noqa: F401
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Initialize DB tables
+    Base.metadata.create_all(bind=engine)
+    yield
 
 # ── App Instance ──────────────────────────────────────────
 app = FastAPI(
@@ -19,6 +28,7 @@ app = FastAPI(
     version="2.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 # ── CORS ──────────────────────────────────────────────────
@@ -34,10 +44,14 @@ app.add_middleware(
 app.add_middleware(LoggerMiddleware)
 
 # ── Routes ────────────────────────────────────────────────
-app.include_router(example.router,           prefix="/api/example",   tags=["Example"])
 app.include_router(project.router,           prefix="/api/project",   tags=["Project Analysis"])
 app.include_router(flowchart_router.router,  prefix="/api/flowchart", tags=["Flowchart"])
 app.include_router(debug.router,             prefix="/api/debug",     tags=["Debug"])
+app.include_router(history.router,           prefix="/api/history",   tags=["History"])
+app.include_router(chat.router,              prefix="/api/chat",      tags=["Chat"])
+app.include_router(workspace.router,         prefix="/api/workspace", tags=["Workspace"])
+app.include_router(analysis.router,          prefix="/api/analysis",  tags=["Analysis"])
+app.include_router(refactor.router,          prefix="/api/refactor",  tags=["Refactor"])
 
 
 # ── Health Check ──────────────────────────────────────────

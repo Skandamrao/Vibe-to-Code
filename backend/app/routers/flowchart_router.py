@@ -31,7 +31,7 @@ async def generate(req: FlowchartRequest):
             detail=f"Code exceeds max length of {settings.max_code_length} characters.",
         )
     try:
-        result = generate_flowchart(req.code, req.language)
+        result = await generate_flowchart(req.code, req.language)
         return FlowchartResponse(**result)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

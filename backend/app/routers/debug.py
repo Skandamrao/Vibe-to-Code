@@ -18,6 +18,10 @@ class DebugRequest(BaseModel):
     selectedLine: int | None = None
     errorMessage: str | None = None
     testInput: str | None = None
+    stack_trace: str | None = None
+    environment: str | None = None
+    expected_behavior: str | None = None
+    actual_behavior: str | None = None
 
 
 class DebugResponse(BaseModel):
@@ -25,6 +29,11 @@ class DebugResponse(BaseModel):
     fixSuggestion: str = ""
     concept: str = ""
     stdout: str = ""
+    root_cause: str = ""
+    affected_code: str = ""
+    confidence: str = ""
+    related_files: str = ""
+    test_recommendation: str = ""
 
 
 @router.post("/explain", response_model=DebugResponse)
@@ -42,12 +51,21 @@ async def explain(req: DebugRequest):
             selected_line=req.selectedLine,
             error_message=req.errorMessage,
             test_input=req.testInput,
+            stack_trace=req.stack_trace,
+            environment=req.environment,
+            expected_behavior=req.expected_behavior,
+            actual_behavior=req.actual_behavior,
         )
         return DebugResponse(
             explanation=result.get("explanation", ""),
             fixSuggestion=result.get("fixSuggestion", ""),
             concept=result.get("concept", ""),
             stdout=result.get("stdout", ""),
+            root_cause=result.get("root_cause", ""),
+            affected_code=result.get("affected_code", ""),
+            confidence=result.get("confidence", ""),
+            related_files=result.get("related_files", ""),
+            test_recommendation=result.get("test_recommendation", ""),
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -8,17 +8,21 @@ from app.services.sandbox import run_code
 from app.utils.ai_client import chat
 
 SYSTEM_PROMPT = """\
-You are a friendly CS teaching assistant. Your job is to explain code errors \
-in plain English for a beginner. Be concise, warm, and encouraging.
+You are an expert Principal Software Engineer and debugging assistant. Your job is to explain code errors \
+in a highly structured, accurate, and professional manner.
 
 Always respond with valid JSON matching this exact schema:
 {
-  "explanation": "What went wrong, in simple words",
-  "fixSuggestion": "Corrected code snippet or clear steps to fix",
-  "concept": "The CS concept to learn (e.g., 'Array bounds checking')"
+  "root_cause": "The exact root cause of the error",
+  "explanation": "Clear explanation of why it failed",
+  "affected_code": "The specific lines or logic involved",
+  "fixSuggestion": "Proposed code fix (can be a diff or snippet)",
+  "concept": "The underlying CS/engineering concept to learn",
+  "confidence": "High, Medium, or Low",
+  "related_files": "Other components that might need checking",
+  "test_recommendation": "How to write a test to prevent this"
 }
 """
-
 
 async def explain_error(
     code: str,
@@ -26,6 +30,10 @@ async def explain_error(
     selected_line: int | None = None,
     error_message: str | None = None,
     test_input: str | None = None,
+    stack_trace: str | None = None,
+    environment: str | None = None,
+    expected_behavior: str | None = None,
+    actual_behavior: str | None = None,
 ) -> dict:
     """
     Analyse code: optionally run it to capture errors,
@@ -68,6 +76,10 @@ async def explain_error(
 
     user_prompt = f"""\
 Language: {language}
+Environment: {environment or 'Unknown'}
+Expected Behavior: {expected_behavior or 'Unknown'}
+Actual Behavior: {actual_behavior or 'Unknown'}
+
 Code:
 ```
 {code[:3000]}
@@ -75,9 +87,10 @@ Code:
 
 {f'Failing line {selected_line}: {line_content}' if line_content else ''}
 Error: {actual_error[:1500]}
+{f'Stack Trace: {stack_trace[:1500]}' if stack_trace else ''}
 {f'Context around line {selected_line}:\\n{surrounding}' if surrounding else ''}
 
-Explain this error for a beginner. Respond in JSON."""
+Provide a structured debugging report in JSON."""
 
     result = await chat(SYSTEM_PROMPT, user_prompt)
 

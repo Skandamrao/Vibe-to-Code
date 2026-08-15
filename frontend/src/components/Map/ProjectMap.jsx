@@ -6,8 +6,10 @@
    ────────────────────────────────────────────────────────── */
 
 import { useRef, useEffect, useState } from 'react';
+import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import NodeCard from './NodeCard';
 import Breadcrumbs from './Breadcrumbs';
+import { getDependencies } from '../../services/api';
 
 export default function ProjectMap({
     currentRoot,
@@ -17,23 +19,23 @@ export default function ProjectMap({
     onDrillInto,
     onNavigate,
     isLoaded,
+    workspaceId,
 }) {
     const containerRef = useRef(null);
     const parentRef = useRef(null);
     const childRefs = useRef({});
+    
+    const [viewMode, setViewMode] = useState('tree'); // 'tree' or 'dependencies'
+    const [dependencyGraph, setDependencyGraph] = useState({ nodes: [], edges: [] });
     const [lines, setLines] = useState([]);
-    const [animKey, setAnimKey] = useState(0);
 
-    // Re-key animations when currentRoot changes
-    useEffect(() => {
-        setAnimKey((k) => k + 1);
-    }, [currentRoot?.id]);
+    const animKey = currentRoot?.id || 'empty';
 
     // Calculate SVG connection lines after render
     useEffect(() => {
         if (!currentRoot?.children?.length || !containerRef.current || !parentRef.current) {
-            setLines([]);
-            return;
+            const timer = setTimeout(() => setLines([]), 0);
+            return () => clearTimeout(timer);
         }
 
         const timer = setTimeout(() => {
@@ -55,7 +57,16 @@ export default function ProjectMap({
         }, 100); // wait for animations to settle
 
         return () => clearTimeout(timer);
-    }, [currentRoot, animKey]);
+    }, [currentRoot, animKey, viewMode]);
+
+    // Fetch dependencies when mode switches to dependencies
+    useEffect(() => {
+        if (viewMode === 'dependencies' && workspaceId) {
+            getDependencies(workspaceId)
+                .then(data => setDependencyGraph(data))
+                .catch(err => console.error("Failed to fetch dependencies", err));
+        }
+    }, [viewMode, workspaceId]);
 
     // ── Empty state ────────────────────────────────────────
     if (!isLoaded) {
@@ -76,14 +87,36 @@ export default function ProjectMap({
 
     return (
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            {/* ── Breadcrumbs ──────────────────────────────── */}
-            <Breadcrumbs items={breadcrumbs} onNavigate={onNavigate} />
+            {/* ── Header Area ──────────────────────────────── */}
+            <div className="flex justify-between items-center pr-4">
+                <Breadcrumbs items={breadcrumbs} onNavigate={onNavigate} />
+                
+                {workspaceId && (
+                    <div className="flex bg-slate-200 p-1 rounded-lg">
+                        <button 
+                            className={`px-3 py-1 text-xs font-semibold rounded-md ${viewMode === 'tree' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}
+                            onClick={() => setViewMode('tree')}
+                        >
+                            File Tree
+                        </button>
+                        <button 
+                            className={`px-3 py-1 text-xs font-semibold rounded-md ${viewMode === 'dependencies' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}
+                            onClick={() => setViewMode('dependencies')}
+                        >
+                            Dependencies
+                        </button>
+                    </div>
+                )}
+            </div>
 
             {/* ── Map Canvas ───────────────────────────────── */}
-            <div
-                ref={containerRef}
-                className="flex-1 overflow-auto p-8 relative"
-            >
+            <div className="flex-1 overflow-hidden relative cursor-grab active:cursor-grabbing">
+                <TransformWrapper initialScale={1} minScale={0.2} maxScale={4} limitToBounds={false}>
+                    <TransformComponent wrapperClass="!w-full !h-full" contentClass="!w-full !h-full min-w-max min-h-max">
+                        <div
+                            ref={containerRef}
+                            className="w-full h-full p-8 relative"
+                        >
                 {/* SVG connection lines */}
                 <svg className="absolute inset-0 w-full h-full pointer-events-none z-0 animate-fadeIn" key={`svg-${animKey}`}>
                     {lines.map((line, i) => {
@@ -179,13 +212,50 @@ export default function ProjectMap({
                             </div>
                         )}
                     </div>
-                ) : (
+                ) : viewMode === 'tree' ? (
                     <div className="text-center text-slate-400 py-12">
                         <p className="text-lg">Empty folder</p>
                         <p className="text-sm mt-1">No children to display.</p>
                     </div>
+                ) : null}
+
+                {/* ── Dependency Mode View ──────────────────── */}
+                {viewMode === 'dependencies' && (
+                    <div className="relative z-10 p-8">
+                        <h3 className="text-lg font-bold text-slate-700 mb-6">Workspace Dependencies</h3>
+                        
+                        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                            {dependencyGraph.edges.length === 0 ? (
+                                <p className="text-slate-500">No cross-file dependencies detected in the current workspace.</p>
+                            ) : (
+                                <ul className="space-y-4">
+                                    {dependencyGraph.edges.map((edge, i) => (
+                                        <li key={i} className="flex items-center gap-4 text-sm font-mono bg-slate-50 p-3 rounded-lg border border-slate-100">
+                                            <span className="text-indigo-600 font-semibold truncate w-1/3 text-right" title={edge.source}>{edge.source.split('/').pop()}</span>
+                                            <span className="text-slate-400">→ depends on →</span>
+                                            <span className="text-teal-600 font-semibold truncate w-1/3" title={edge.target}>{edge.target.split('/').pop()}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                        
+                        <div className="mt-8 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                             <h4 className="font-semibold text-slate-600 mb-4">Files in Workspace ({dependencyGraph.nodes.length})</h4>
+                             <div className="flex flex-wrap gap-2">
+                                 {dependencyGraph.nodes.map((node, i) => (
+                                     <span key={i} className="px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded border border-slate-200 font-mono">
+                                         {node.split('/').pop()}
+                                     </span>
+                                 ))}
+                             </div>
+                        </div>
+                    </div>
                 )}
             </div>
+            </TransformComponent>
+            </TransformWrapper>
+        </div>
         </div>
     );
 }
