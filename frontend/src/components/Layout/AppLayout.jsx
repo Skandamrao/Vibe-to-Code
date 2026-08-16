@@ -1,19 +1,22 @@
-/* ──────────────────────────────────────────────────────────
-   AppLayout
-   Top-level layout shell: TopBar + Map + Details Panel
-   ────────────────────────────────────────────────────────── */
-
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import TopBar from './TopBar';
-import ProjectMap from '../Map/ProjectMap';
-import DetailsPanel from '../Sidebar/DetailsPanel';
-import HistoryPanel from '../Sidebar/HistoryPanel';
-import ImportProjectModal from '../Workspace/ImportProjectModal';
-import SearchModal from '../Search/SearchModal';
-import GlobalChatPanel from '../Sidebar/GlobalChatPanel';
-import HealthDashboardModal from '../Modals/HealthDashboardModal';
-import ApiExplorerModal from '../Modals/ApiExplorerModal';
-import SettingsModal from '../Modals/SettingsModal';
+import WorkspaceSidebar from './WorkspaceSidebar';
+import CommandPalette from '../Search/CommandPalette';
+import WorkspaceOverview from '../Workspace/WorkspaceOverview';
+
+const ProjectMap = lazy(() => import('../Map/ProjectMap'));
+const DetailsPanel = lazy(() => import('../Sidebar/DetailsPanel'));
+const HistoryPanel = lazy(() => import('../Sidebar/HistoryPanel'));
+const ImportProjectModal = lazy(() => import('../Workspace/ImportProjectModal'));
+const SearchModal = lazy(() => import('../Search/SearchModal'));
+const GlobalChatPanel = lazy(() => import('../Sidebar/GlobalChatPanel'));
+const HealthDashboardModal = lazy(() => import('../Modals/HealthDashboardModal'));
+const ApiExplorerModal = lazy(() => import('../Modals/ApiExplorerModal'));
+const SettingsModal = lazy(() => import('../Modals/SettingsModal'));
+
+function SurfaceFallback() {
+    return <div className="surface-fallback">Loading workspace surface...</div>;
+}
 
 export default function AppLayout({
     currentRoot,
@@ -26,121 +29,206 @@ export default function AppLayout({
     onDrillInto,
     onNavigate,
 }) {
+    const [activeView, setActiveView] = useState('overview');
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [panelOpen, setPanelOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [importOpen, setImportOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
+    const [commandOpen, setCommandOpen] = useState(false);
     const [globalChatOpen, setGlobalChatOpen] = useState(false);
     const [healthOpen, setHealthOpen] = useState(false);
     const [apiExplorerOpen, setApiExplorerOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [theme, setTheme] = useState(() => localStorage.getItem('vibe_theme') || 'dark');
 
-    // Cmd/Ctrl + K shortcut for search
     useEffect(() => {
-        const handleKeyDown = (e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-                e.preventDefault();
+        document.documentElement.dataset.theme = theme;
+        localStorage.setItem('vibe_theme', theme);
+    }, [theme]);
+
+    useEffect(() => {
+        const handleKeyDown = (event) => {
+            const mod = event.metaKey || event.ctrlKey;
+            if (mod && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                setCommandOpen(true);
+            }
+            if (mod && event.key.toLowerCase() === 'p') {
+                event.preventDefault();
                 if (isLoaded) setSearchOpen(true);
+            }
+            if (mod && event.key.toLowerCase() === 'b') {
+                event.preventDefault();
+                setSidebarCollapsed((value) => !value);
+            }
+            if (mod && event.key.toLowerCase() === 'j') {
+                event.preventDefault();
+                if (isLoaded) setGlobalChatOpen((value) => !value);
+            }
+            if (event.key === 'Escape') {
+                setCommandOpen(false);
             }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [isLoaded]);
 
-    const handleSelectFileFromSearch = (filePath) => {
-        // Simple string matching to find the node in tree
-        // For a more robust solution, we'd need a map or DFS search in tree
-        const findNode = (node, path) => {
-            if (node.path === path || node.id === path) return node;
-            if (node.children) {
-                for (const child of node.children) {
-                    const found = findNode(child, path);
-                    if (found) return found;
-                }
+    const findNode = (node, path) => {
+        if (!node) return null;
+        if (node.path === path || node.id === path) return node;
+        if (node.children) {
+            for (const child of node.children) {
+                const found = findNode(child, path);
+                if (found) return found;
             }
-            return null;
-        };
-        
-        // Find node
-        const node = findNode(currentRoot, filePath); // Note: ideally we search from full tree
+        }
+        return null;
+    };
+
+    const handleSelectFileFromSearch = (filePath) => {
+        const node = findNode(currentRoot, filePath);
         if (node) {
             onSelect(node);
+            setPanelOpen(true);
+            setActiveView('architecture');
         }
     };
 
+    const handleNavigate = (viewId) => {
+        if (viewId === 'search') return setSearchOpen(true);
+        if (viewId === 'chat') return setGlobalChatOpen((value) => !value);
+        if (viewId === 'health') return setHealthOpen(true);
+        if (viewId === 'apis') return setApiExplorerOpen(true);
+        if (viewId === 'history') return setHistoryOpen(true);
+        if (viewId === 'settings') return setSettingsOpen(true);
+        setActiveView(viewId);
+    };
+
+    const commands = useMemo(() => [
+        { id: 'open-project', label: 'Open Project', section: 'Workspace', shortcut: '', action: () => setImportOpen(true), keywords: 'import reload folder' },
+        { id: 'overview', label: 'Open Overview', section: 'Workspace', shortcut: '1', action: () => setActiveView('overview'), keywords: 'dashboard metrics' },
+        { id: 'architecture', label: 'Open Architecture Map', section: 'Workspace', shortcut: '2', action: () => setActiveView('architecture'), disabled: !isLoaded, keywords: 'graph file tree dependency' },
+        { id: 'search', label: 'Search Codebase', section: 'Navigation', shortcut: 'Ctrl P', action: () => setSearchOpen(true), disabled: !isLoaded, keywords: 'files functions classes imports' },
+        { id: 'chat', label: 'Open AI Chat', section: 'AI', shortcut: 'Ctrl J', action: () => setGlobalChatOpen(true), disabled: !isLoaded, keywords: 'ask rag context' },
+        { id: 'health', label: 'Open Health Center', section: 'Analysis', action: () => setHealthOpen(true), disabled: !isLoaded, keywords: 'security dependency package architecture cycles' },
+        { id: 'apis', label: 'Open API Explorer', section: 'Analysis', action: () => setApiExplorerOpen(true), disabled: !isLoaded, keywords: 'routes endpoints controllers' },
+        { id: 'history', label: 'Open Snapshot History', section: 'System', action: () => setHistoryOpen(true), disabled: !isLoaded, keywords: 'rollback snapshots refactor' },
+        { id: 'theme', label: 'Toggle Theme', section: 'System', action: () => setTheme((value) => value === 'dark' ? 'light' : 'dark'), keywords: 'dark light appearance' },
+        { id: 'settings', label: 'Open Settings', section: 'System', action: () => setSettingsOpen(true), keywords: 'ignored dirs file size' },
+    ], [isLoaded]);
+
     return (
-        <div className="h-screen flex flex-col bg-slate-50 overflow-hidden relative">
-            <HistoryPanel isOpen={historyOpen} onClose={() => setHistoryOpen(false)} />
-            <ImportProjectModal isOpen={importOpen} onClose={() => setImportOpen(false)} onProjectLoaded={onLoadProject} />
-            <SearchModal 
-                isOpen={searchOpen} 
-                onClose={() => setSearchOpen(false)} 
-                workspaceId={workspaceId} 
-                onSelectFile={handleSelectFileFromSearch} 
-            />
-            
-            {/* ── Top Bar ────────────────────────────────────── */}
-            <TopBar 
-                onLoadProject={() => setImportOpen(true)} 
-                isLoaded={isLoaded} 
-                onToggleHistory={() => setHistoryOpen(!historyOpen)} 
-                onOpenSearch={() => setSearchOpen(true)}
-                onToggleGlobalChat={() => setGlobalChatOpen(!globalChatOpen)}
-                onToggleHealthDashboard={() => setHealthOpen(true)}
-                onToggleApiExplorer={() => setApiExplorerOpen(true)}
-                onToggleSettings={() => setSettingsOpen(true)}
-            />
-
-            {healthOpen && (
-                <HealthDashboardModal 
-                    workspaceId={workspaceId} 
-                    onClose={() => setHealthOpen(false)} 
-                />
-            )}
-
-            {apiExplorerOpen && (
-                <ApiExplorerModal 
-                    workspaceId={workspaceId} 
-                    onClose={() => setApiExplorerOpen(false)} 
-                />
-            )}
-
-            <SettingsModal 
-                isOpen={settingsOpen}
-                onClose={() => setSettingsOpen(false)}
-            />
-
-            {/* ── Main Content (Map + Sidebar) ───────────────── */}
-            <div className="flex-1 flex min-h-0 relative">
-                {/* ── Optional Global Chat Panel overlay/sidebar ── */}
-                <div className={`absolute top-0 bottom-0 left-0 z-30 transition-transform duration-300 ${globalChatOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-                     <GlobalChatPanel 
-                        isOpen={globalChatOpen} 
-                        onClose={() => setGlobalChatOpen(false)} 
-                        workspaceId={workspaceId} 
-                        selectedNode={selectedNode}
-                     />
-                </div>
-
-                {/* ── Map ────────────────────────────────────────── */}
-                <ProjectMap
-                    currentRoot={currentRoot}
-                    selectedNode={selectedNode}
-                    breadcrumbs={breadcrumbs}
-                    onSelect={(node) => { onSelect(node); setPanelOpen(true); }}
-                    onDrillInto={onDrillInto}
-                    onNavigate={onNavigate}
-                    isLoaded={isLoaded}
+        <div className="app-shell">
+            <Suspense fallback={<SurfaceFallback />}>
+                <HistoryPanel
+                    isOpen={historyOpen}
+                    onClose={() => setHistoryOpen(false)}
                     workspaceId={workspaceId}
                 />
-
-                {/* ── Details Panel ────────────────────────────── */}
-                <DetailsPanel
-                    node={selectedNode}
-                    isOpen={panelOpen}
-                    onToggle={() => setPanelOpen(!panelOpen)}
+                <ImportProjectModal isOpen={importOpen} onClose={() => setImportOpen(false)} onProjectLoaded={onLoadProject} />
+                <SearchModal
+                    isOpen={searchOpen}
+                    onClose={() => setSearchOpen(false)}
+                    workspaceId={workspaceId}
+                    onSelectFile={handleSelectFileFromSearch}
                 />
+            </Suspense>
+            {commandOpen && (
+                <CommandPalette isOpen={commandOpen} onClose={() => setCommandOpen(false)} commands={commands} />
+            )}
+
+            <TopBar
+                isLoaded={isLoaded}
+                activeView={activeView}
+                currentRoot={currentRoot}
+                sidebarCollapsed={sidebarCollapsed}
+                theme={theme}
+                onToggleSidebar={() => setSidebarCollapsed((value) => !value)}
+                onOpenCommandPalette={() => setCommandOpen(true)}
+                onOpenSearch={() => setSearchOpen(true)}
+                onToggleGlobalChat={() => setGlobalChatOpen((value) => !value)}
+                onToggleSettings={() => setSettingsOpen(true)}
+                onToggleTheme={() => setTheme((value) => value === 'dark' ? 'light' : 'dark')}
+            />
+
+            <Suspense fallback={<SurfaceFallback />}>
+                {healthOpen && (
+                    <HealthDashboardModal workspaceId={workspaceId} onClose={() => setHealthOpen(false)} />
+                )}
+
+                {apiExplorerOpen && (
+                    <ApiExplorerModal workspaceId={workspaceId} onClose={() => setApiExplorerOpen(false)} />
+                )}
+
+                <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+            </Suspense>
+
+            <div className="workspace-frame">
+                <WorkspaceSidebar
+                    activeView={activeView}
+                    isLoaded={isLoaded}
+                    isCollapsed={sidebarCollapsed}
+                    onNavigate={handleNavigate}
+                    onLoadProject={() => setImportOpen(true)}
+                />
+
+                <section className="workspace-main">
+                    {globalChatOpen && (
+                        <div className="ai-panel-shell">
+                            <Suspense fallback={<SurfaceFallback />}>
+                                <GlobalChatPanel
+                                    isOpen={globalChatOpen}
+                                    onClose={() => setGlobalChatOpen(false)}
+                                    workspaceId={workspaceId}
+                                    selectedNode={selectedNode}
+                                />
+                            </Suspense>
+                        </div>
+                    )}
+
+                    {activeView === 'overview' || !isLoaded ? (
+                        <WorkspaceOverview
+                            currentRoot={currentRoot}
+                            workspaceId={workspaceId}
+                            isLoaded={isLoaded}
+                            onImport={() => setImportOpen(true)}
+                            onOpenArchitecture={() => setActiveView('architecture')}
+                            onOpenSearch={() => setSearchOpen(true)}
+                            onOpenHealth={() => setHealthOpen(true)}
+                            onOpenChat={() => setGlobalChatOpen(true)}
+                        />
+                    ) : (
+                        <Suspense fallback={<SurfaceFallback />}>
+                            <ProjectMap
+                                currentRoot={currentRoot}
+                                selectedNode={selectedNode}
+                                breadcrumbs={breadcrumbs}
+                                onSelect={(node) => { onSelect(node); setPanelOpen(true); }}
+                                onDrillInto={onDrillInto}
+                                onNavigate={onNavigate}
+                                isLoaded={isLoaded}
+                                workspaceId={workspaceId}
+                            />
+                        </Suspense>
+                    )}
+
+                    <Suspense fallback={null}>
+                        <DetailsPanel
+                            node={selectedNode}
+                            isOpen={panelOpen}
+                            onToggle={() => setPanelOpen(!panelOpen)}
+                            workspaceId={workspaceId}
+                        />
+                    </Suspense>
+                </section>
             </div>
+
+            <footer className="status-bar">
+                <span>{isLoaded ? `Workspace ${workspaceId}` : 'No workspace'}</span>
+                <span>{selectedNode?.path || 'No selection'}</span>
+                <span>Ctrl K command palette</span>
+            </footer>
         </div>
     );
 }

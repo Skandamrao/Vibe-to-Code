@@ -4,12 +4,12 @@
    Overview | Logic Map | Human-Speak Debugger
    ────────────────────────────────────────────────────────── */
 
-import { useState, useCallback } from 'react';
+import { lazy, Suspense, useState, useCallback } from 'react';
 import ReactMarkdown from 'react-markdown';
-import MermaidDiagram from '../Map/MermaidDiagram';
 import { getFlowchart, getDebugExplanation, suggestRefactor, applyPatches, getImpactAnalysis, generateTests, generateDocs, generateCleanup } from '../../services/api';
 
 const TABS = ['Overview', 'Logic Map', 'Debugger', 'AI Copilot', 'Impact'];
+const MermaidDiagram = lazy(() => import('../Map/MermaidDiagram'));
 
 export default function DetailsTabs({ node, workspaceId, onReload }) {
     const [activeTab, setActiveTab] = useState(0);
@@ -128,7 +128,17 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
         } finally {
             setDebugLoading(false);
         }
-    }, [debugCode, debugLine, debugError, nodeCode, nodeLanguage]);
+    }, [
+        debugActual,
+        debugCode,
+        debugEnvironment,
+        debugError,
+        debugExpected,
+        debugLine,
+        debugStackTrace,
+        nodeCode,
+        nodeLanguage,
+    ]);
 
     // ── Refactor Code ──────────────────────────────────────
     const handleRefactor = async (e) => {
@@ -303,7 +313,11 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
                             </div>
                         )}
 
-                        {mermaidCode && <MermaidDiagram code={mermaidCode} />}
+                        {mermaidCode && (
+                            <Suspense fallback={<div className="text-xs text-slate-400">Loading diagram renderer...</div>}>
+                                <MermaidDiagram code={mermaidCode} />
+                            </Suspense>
+                        )}
                     </div>
                 )}
 

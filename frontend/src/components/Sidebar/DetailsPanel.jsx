@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import DetailsTabs from './DetailsTabs';
 
-export default function DetailsPanel({ node, isOpen, onToggle }) {
+export default function DetailsPanel({ node, isOpen, onToggle, workspaceId, onReload }) {
     const [copied, setCopied] = useState(false);
 
     const handleCopyPath = () => {
@@ -79,7 +79,7 @@ export default function DetailsPanel({ node, isOpen, onToggle }) {
                 {/* ── Tabs ─────────────────────────────────────── */}
                 <div className="flex-1 overflow-auto">
                     {node ? (
-                        <DetailsTabs node={node} />
+                        <DetailsTabs node={node} workspaceId={workspaceId} onReload={onReload} />
                     ) : (
                         <div className="flex items-center justify-center h-full text-slate-300 text-4xl">
                             🔍

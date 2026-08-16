@@ -3,7 +3,13 @@ uvicorn[standard]>=0.34.0
 pydantic>=2.10.0
 pydantic-settings>=2.7.0
 python-dotenv>=1.0.0
+google-genai>=0.2.0
 google-generativeai>=0.8.0
+numpy>=1.26.0
+tree_sitter>=0.21.0
+tree_sitter_python
+tree_sitter_javascript
+tree_sitter_typescript
 sqlalchemy>=2.0.0
 
 # Development / Testing

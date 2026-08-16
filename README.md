@@ -1,187 +1,299 @@
-# Vibe-to-Code Map Explorer: Enterprise Developer Productivity Suite
+# Vibe-to-Code Map Explorer
 
-![React](https://img.shields.io/badge/React-19.2-61DAFB?logo=react&logoColor=black)
-![FastAPI](https://img.shields.io/badge/FastAPI-Latest-009688?logo=fastapi&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
-![Gemini AI](https://img.shields.io/badge/AI-Gemini_2.0_Flash-8E75B2?logo=google&logoColor=white)
-![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Supported-2496ED?logo=docker&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-blue)
+Vibe-to-Code Map Explorer is an AI-assisted developer workspace for importing a local codebase, exploring its structure, indexing symbols, visualizing relationships, asking contextual questions, debugging snippets, and reviewing AI-generated refactor patches before they are applied.
 
-**An intelligent, AI-powered codebase intelligence, architecture analysis, debugging, and refactoring platform.**
+The current product is intentionally grounded in real functionality: React/Vite on the frontend, FastAPI on the backend, SQLite persistence, AST-based indexing, Gemini-powered analysis, and reviewable snapshot-based refactor rollback.
 
----
+## What Is New
 
-## 🚀 Project Overview
+The application shell has been redesigned as a compact developer command center:
 
-The **Vibe-to-Code Map Explorer** has evolved from a simple visual mapping tool into a comprehensive **Enterprise Developer Productivity Platform**. 
+- Top command bar with workspace context, command palette trigger, search, AI chat, theme toggle, and settings.
+- Collapsible left navigation for overview, architecture map, search, AI chat, health, API explorer, snapshots, and settings.
+- Workspace overview dashboard using actual imported project data and backend analysis responses.
+- Keyboard command palette with real commands mapped to existing workflows.
+- Persistent dark/light theme preference.
+- Status bar with workspace and selection context.
+- Fixed workspace context plumbing in the right-side details panel so impact analysis, AI refactor tools, generated tests, generated docs, cleanup plans, and patch application can call the backend correctly.
+- Hardened backend configuration parsing so `DEBUG=release` and similar deployment values do not break startup.
 
-By blending interactive visual architecture mapping with advanced Large Language Models (Google's Gemini 2.0 Flash) and robust static analysis (AST parsing), this platform allows developers to explore unfamiliar codebases, detect security vulnerabilities, resolve circular dependencies, chat globally with their codebase via RAG (Retrieval-Augmented Generation), and apply AI-driven refactoring patches instantly with built-in rollback support.
+## Core Workflows
 
-### For Developers
-Instead of manually tracing undocumented legacy code, developers can point the app to a local folder, instantly visualize the **Dependency Graph**, query the codebase via a global AI chat, and utilize the **AI Copilot** to write tests, document logic, and clean up technical debt.
+### Import
 
-### For Technical Evaluators
-This project demonstrates a production-grade, highly-agentic full-stack architecture. It showcases:
-* **Advanced Static Analysis**: Python AST integration (`tree-sitter`/`ast`) for class/function/import extraction.
-* **Vector Search & RAG**: On-the-fly chunking, embedding, and semantic retrieval for context-aware AI interactions.
-* **Complex Data Architectures**: Multi-file dependency mapping, circular dependency detection, and recursive graph traversal algorithms.
-* **Secure File Interactions**: Strict sandbox boundaries preventing path traversal during local directory parsing.
-* **Structured AI Engineering**: Highly constrained system prompts enforcing deterministic JSON outputs from the LLM.
+The browser uses the File System Access API to select a local folder. The frontend skips ignored directories and oversized files, uploads readable source files to FastAPI, builds a workspace tree, and triggers indexing.
 
----
+Default ignored directories include:
 
-## 🌟 God-Level Features
-
-### 1. 🗂️ Direct Local Project Import & Workspaces
-* **Zero-Config Setup**: Uses the modern Browser File System Access API to allow users to pick a local folder directly.
-* **Smart Ignoring**: Skips `node_modules`, `.git`, `.venv`, and large binary files (configurable in Settings).
-* **Workspace Persistence**: Projects are saved securely into local SQLite databases as distinct "Workspaces", allowing you to manage multiple codebases concurrently.
-
-### 2. 🕸️ Advanced Dependency & AST Graph
-* **Static Analysis**: Parses JS/TS/Py files to extract functions, classes, and imports.
-* **Visual Nodes**: Renders the exact folder structure as an interactive, draggable flowchart using `React-Zoom-Pan-Pinch`.
-* **Dependency Mapping**: Visually trace which files import which other files.
-
-### 3. 🧠 Codebase RAG & Global Search
-* **Semantic Codebase Chat**: A global sidebar chat that understands your entire workspace. Ask questions like *"Where is authentication handled?"* or *"Explain the payment flow"* and the AI will retrieve the exact file chunks to provide an accurate answer.
-* **Cmd/Ctrl+K Search**: Instantly find files, classes, or routes across massive repositories.
-
-### 4. 🛠️ AI Copilot & Multi-File Refactoring
-* **Diff Viewer**: The AI doesn't just give you text; it generates valid `.diff` patches that render beautifully in the UI.
-* **Apply & Snapshot**: Apply AI changes directly to your workspace. The system creates a historical snapshot before saving, allowing instant 1-click **Rollbacks** if the AI makes a mistake.
-* **1-Click Generators**: Instantly trigger the AI to 🧪 **Add Tests**, 📖 **Add Docs**, or 🧹 **Cleanup Code** for any selected file.
-
-### 5. 🩺 Code Health & Security Scanner
-* **Architecture Reviewer**: The AI acts as a Principal Engineer, grading your repository (A-F) based on tight coupling, God-classes, and separation of concerns.
-* **Vulnerability Scanner**: Scans your codebase for XSS, SQLi, hardcoded secrets, and unsafe subprocess usage.
-* **Circular Dependency Detector**: Uses graph traversal algorithms (Tarjan's) to find and expose dangerous import cycles (`A -> B -> C -> A`).
-* **Package Intelligence**: Analyzes `package.json` / `requirements.txt` to identify outdated dependencies or security risks.
-
-### 6. 🔌 API Explorer
-* **Automatic Route Discovery**: The AI scans your workspace for routing and controller files (`router.py`, `app.js`, etc.) and automatically documents all discovered REST endpoints (GET, POST, PUT, DELETE).
-
-### 7. 🐛 Advanced Human-Speak Debugger
-* Input your stack trace, environment, expected behavior, and actual behavior.
-* The AI returns a heavily structured JSON response detailing the **🔥 Root Cause**, **💬 Explanation**, **⚠️ Affected Code**, and a **✅ Drop-in Fix**.
-
-### 8. 📥 Exporting & Settings
-* **Download Reports**: Export your Security Scans and Architecture Reviews instantly as cleanly-formatted `.md` files.
-* **Configurable Constraints**: Adjust ignored directories and max file size limits dynamically via the Settings Modal.
-
----
-
-## 🏗️ System Architecture
-
-```mermaid
-flowchart TD
-    User([Developer]) -->|Interacts with UI| React[React 19 Frontend]
-    
-    subgraph Frontend [Browser Client]
-        React -->|Renders Map| RZPP[React Zoom Pan Pinch]
-        React -->|Renders Diffs| Diff[React Diff Viewer]
-        React -->|Reads Local Files| FSA[File System Access API]
-    end
-    
-    subgraph Backend [FastAPI Backend]
-        React -->|REST API Calls| API[FastAPI Routers]
-        API -->|Static Analysis| AST[AST Parser / Graph Engine]
-        API -->|Embeddings| RAG[RAG Vector Index]
-        API -->|AI Services| AIC[AI Client / Gemini API]
-        API -->|Save/Load| DB[(SQLite Database)]
-    end
-    
-    AIC <-->|Strict JSON Prompts| Gemini[Google Gemini 2.0 Flash]
+```text
+node_modules, .git, .venv, venv, __pycache__, dist, build, .cache, .next
 ```
 
-### Stack Details
-* **Frontend**: React 19, Vite, Tailwind CSS v4, Mermaid.js, React-Zoom-Pan-Pinch.
-* **Backend**: FastAPI, Uvicorn, SQLAlchemy (SQLite), Python `ast`.
-* **AI Integration**: Google GenAI SDK (`gemini-2.0-flash`), enforcing `json_mode=True` for structured deterministic payloads.
-* **Deployment**: Docker & Docker Compose.
+### Understand
 
----
+The overview dashboard reports real workspace metrics:
 
-## 🌐 API Reference
+- Files
+- Lines of code
+- Language mix
+- Estimated functions and classes
+- Dependency edges
+- Circular imports
+- Refactor snapshots
+- Static health values from the backend
 
-The backend utilizes modular routers to keep the application organized (Swagger UI at `http://localhost:5000/docs`).
+### Visualize
 
-| Router | Focus Area | Key Endpoints |
-|--------|------------|---------------|
-| `workspace.py` | Local FS & Indexing | `/api/workspace/` (CRUD), `/{id}/files`, `/{id}/tree` |
-| `analysis.py` | Scanners & RAG | `/{id}/health`, `/{id}/security`, `/{id}/cycles`, `/{id}/architecture`, `/{id}/api-explorer` |
-| `chat.py` | Copilot & Refactor | `/api/chat/rag`, `/api/chat/refactor`, `/api/chat/tests` |
-| `project.py` | Core Visuals | `/api/project/analyze` |
-| `debug.py` | Human Debugger | `/api/debug/explain` |
-| `history.py` | Snapshots & Logs | `/api/history/snapshots` |
+The architecture map keeps the existing interactive tree visualization and dependency mode. It is backed by uploaded workspace files and AST-derived imports.
 
----
+### Search
 
-## 🔐 Security & File Boundaries
+Global search uses the backend AST index to find functions, classes, and imports.
 
-Because the application processes local files, strict security protocols are implemented:
-1. **Directory Traversal Protection**: Backend routers actively sanitize paths and reject payloads containing `../` or absolute roots (e.g., `C:/`).
-2. **Local Processing**: RAG chunking, AST parsing, and graph traversal happen entirely locally on the FastAPI server. 
-3. **No Blind Writes**: The AI cannot overwrite files directly. It returns `.diff` patches that the user must explicitly preview and approve.
+Shortcut:
 
----
-
-## 🚀 Installation & Running Locally
-
-### Prerequisites
-* Python 3.10+
-* Node.js 18+
-
-### 1. Backend Setup
-Create a `.env` file in the `backend/` directory:
-```env
-GEMINI_API_KEY=your_google_gemini_api_key_here
+```text
+Ctrl/Cmd + P
 ```
+
+### Command Palette
+
+The command palette exposes only real available workflows.
+
+Shortcut:
+
+```text
+Ctrl/Cmd + K
+```
+
+Available commands include:
+
+- Open Project
+- Open Overview
+- Open Architecture Map
+- Search Codebase
+- Open AI Chat
+- Open Health Center
+- Open API Explorer
+- Open Snapshot History
+- Toggle Theme
+- Open Settings
+
+### Ask AI
+
+The global AI chat sends the prompt, active file path, and active code context when a file is selected. Backend RAG retrieval provides relevant code chunks to the Gemini integration.
+
+### Debug
+
+The details panel debugger calls:
+
+```text
+POST /api/debug/explain
+```
+
+It supports code, selected line, error message, stack trace, environment, expected behavior, and actual behavior.
+
+### Refactor
+
+The AI copilot in the details panel calls real backend refactor and generation endpoints. AI output is treated as untrusted proposed changes.
+
+Patch workflow:
+
+```text
+Request -> AI plan -> proposed file content -> review -> apply -> snapshot -> rollback if needed
+```
+
+The app does not automatically execute generated code.
+
+## Frontend Architecture
+
+Key files:
+
+```text
+frontend/src/App.jsx
+frontend/src/components/Layout/AppLayout.jsx
+frontend/src/components/Layout/TopBar.jsx
+frontend/src/components/Layout/WorkspaceSidebar.jsx
+frontend/src/components/Search/CommandPalette.jsx
+frontend/src/components/Search/SearchModal.jsx
+frontend/src/components/Workspace/WorkspaceOverview.jsx
+frontend/src/components/Workspace/ImportProjectModal.jsx
+frontend/src/components/Map/ProjectMap.jsx
+frontend/src/components/Sidebar/DetailsPanel.jsx
+frontend/src/components/Sidebar/DetailsTabs.jsx
+frontend/src/components/Sidebar/GlobalChatPanel.jsx
+frontend/src/services/api.js
+frontend/src/index.css
+```
+
+The design system is centralized in `frontend/src/index.css` using CSS variables for:
+
+- Backgrounds
+- Panels
+- Borders
+- Text
+- Muted text
+- Primary
+- Success
+- Warning
+- Error
+- Info
+- AI accent
+- Typography
+
+## Backend Architecture
+
+Key files:
+
+```text
+backend/app/main.py
+backend/app/config.py
+backend/app/database.py
+backend/app/models/db_models.py
+backend/app/routers/workspace.py
+backend/app/routers/analysis.py
+backend/app/routers/chat.py
+backend/app/routers/debug.py
+backend/app/routers/refactor.py
+backend/app/routers/history.py
+backend/app/routers/flowchart_router.py
+backend/app/services/ast_parser.py
+backend/app/services/rag_engine.py
+backend/app/services/flowchart.py
+backend/app/utils/ai_client.py
+```
+
+## API Surface
+
+Representative endpoints:
+
+| Area | Endpoint |
+| --- | --- |
+| Health | `GET /health` |
+| Workspaces | `POST /api/workspace/` |
+| Workspaces | `GET /api/workspace/` |
+| Files | `POST /api/workspace/{workspace_id}/files` |
+| Tree | `GET /api/workspace/{workspace_id}/tree` |
+| Index | `POST /api/analysis/{workspace_id}/index` |
+| Search | `POST /api/analysis/{workspace_id}/search` |
+| Dependencies | `GET /api/analysis/{workspace_id}/dependencies` |
+| Health Metrics | `GET /api/analysis/{workspace_id}/health` |
+| Cycles | `GET /api/analysis/{workspace_id}/cycles` |
+| Impact | `GET /api/analysis/{workspace_id}/impact` |
+| Security | `POST /api/analysis/{workspace_id}/security` |
+| Package Intel | `GET /api/analysis/{workspace_id}/package-intel` |
+| Architecture | `GET /api/analysis/{workspace_id}/architecture` |
+| API Explorer | `GET /api/analysis/{workspace_id}/api-explorer` |
+| Chat | `POST /api/chat/global` |
+| Generate Tests | `POST /api/chat/tests` |
+| Generate Docs | `POST /api/chat/docs` |
+| Cleanup | `POST /api/chat/cleanup` |
+| Debug | `POST /api/debug/explain` |
+| Refactor Suggest | `POST /api/refactor/suggest` |
+| Refactor Apply | `POST /api/refactor/apply` |
+| Snapshots | `GET /api/refactor/snapshots/{workspace_id}` |
+| Rollback | `POST /api/refactor/rollback/{snapshot_id}` |
+
+## Database Entities
+
+SQLite tables are defined in `backend/app/models/db_models.py`:
+
+- `Project`
+- `DebugSession`
+- `Workspace`
+- `WorkspaceFile`
+- `Snapshot`
+- `FileIndex`
+- `CodeChunk`
+
+## Security Model
+
+- Uploaded file paths are normalized and rejected if they contain traversal patterns, absolute roots, or Windows drive roots.
+- Large and binary files are filtered during import.
+- AI-generated code is returned as proposed content and must be explicitly applied.
+- Refactor application creates snapshots for rollback.
+- Generated AI output is never executed automatically.
+- API keys are loaded from environment variables and are not exposed to the frontend.
+
+## Keyboard Shortcuts
+
+```text
+Ctrl/Cmd + K        Command palette
+Ctrl/Cmd + P        Search indexed codebase
+Ctrl/Cmd + B        Collapse or expand sidebar
+Ctrl/Cmd + J        Toggle AI chat
+Escape              Close command palette
+```
+
+## Installation
+
+### Backend
 
 ```bash
 cd backend
 python -m venv venv
-
-# Activate virtual environment
-# Windows:
 venv\Scripts\activate
-# Mac/Linux:
-source venv/bin/activate
-
 pip install -r requirements.txt
-
-# Start the API server on port 5000
 uvicorn app.main:app --reload --port 5000
 ```
 
-### 2. Frontend Setup
-Open a new terminal:
+Create `backend/.env`:
+
+```env
+GEMINI_API_KEY=your_google_gemini_api_key
+DEBUG=false
+```
+
+`DEBUG` also accepts aliases such as `release`, `production`, `dev`, and `debug`.
+
+### Frontend
+
 ```bash
 cd frontend
 npm install
-
-# Start the Vite development server on port 5173
 npm run dev
 ```
 
-The application will be accessible at **http://localhost:5173**.
+Vite serves the frontend on:
 
----
+```text
+http://localhost:3000
+```
 
-## 🐳 Docker Deployment
+## Testing
 
-To spin up the entire stack (Frontend + Backend + SQLite volume):
+Frontend:
 
 ```bash
-export GEMINI_API_KEY="your-api-key-here"
+cd frontend
+npm run lint
+npm run build
+```
+
+Backend:
+
+```bash
+cd backend
+venv\Scripts\python.exe -m pytest
+```
+
+## Docker
+
+```bash
 docker-compose up --build
 ```
-* Frontend -> port `80`
-* Backend -> port `5000`
-* SQLite -> persisted via `vibe_db` volume.
 
----
+Configured ports:
 
-## 📜 License
+- Frontend: `80`
+- Backend: `5000`
 
-This project is licensed under the MIT License. See the LICENSE file for details.
+## Known Limitations
+
+- The architecture map is still primarily a tree/dependency view, not a full force-directed graph workbench.
+- The code viewer is still a source preview, not a Monaco-level editor.
+- Security, package intelligence, architecture review, API explorer, and several generation features depend on Gemini availability and response quality.
+- Search uses AST entities and does not yet provide full-text ranking or embedding search in the UI.
+- Production build currently warns about a large JavaScript chunk, largely from graph and Mermaid dependencies. Code splitting is a recommended next performance task.
+- Existing backend tests cover health startup only; broader API and end-to-end coverage should be added.
+

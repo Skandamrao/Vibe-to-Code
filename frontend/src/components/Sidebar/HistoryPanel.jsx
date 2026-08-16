@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getSnapshots, rollbackSnapshot } from '../../services/api';
 
 export default function HistoryPanel({ isOpen, onClose, workspaceId, onReload }) {
@@ -7,13 +7,7 @@ export default function HistoryPanel({ isOpen, onClose, workspaceId, onReload })
     const [error, setError] = useState('');
     const [rollbackLoading, setRollbackLoading] = useState(false);
 
-    useEffect(() => {
-        if (isOpen && workspaceId) {
-            loadSnapshots();
-        }
-    }, [isOpen, workspaceId]);
-
-    const loadSnapshots = async () => {
+    const loadSnapshots = useCallback(async () => {
         setLoading(true);
         setError('');
         try {
@@ -24,7 +18,13 @@ export default function HistoryPanel({ isOpen, onClose, workspaceId, onReload })
         } finally {
             setLoading(false);
         }
-    };
+    }, [workspaceId]);
+
+    useEffect(() => {
+        if (isOpen && workspaceId) {
+            loadSnapshots();
+        }
+    }, [isOpen, loadSnapshots, workspaceId]);
 
     const handleRollback = async (id) => {
         if (!confirm('Are you sure you want to rollback? This will overwrite the current files.')) return;

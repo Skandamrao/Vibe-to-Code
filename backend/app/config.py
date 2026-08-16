@@ -3,6 +3,7 @@
 #  Reads from .env via pydantic-settings.
 # ──────────────────────────────────────────────────────────
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -23,6 +24,19 @@ class Settings(BaseSettings):
     # Sandbox
     sandbox_timeout: int = 5          # seconds
     max_code_length: int = 5000       # characters
+
+    @field_validator("debug", mode="before")
+    @classmethod
+    def parse_debug_mode(cls, value):
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in {"release", "prod", "production", "false", "0", "off", "no"}:
+                return False
+            if normalized in {"debug", "dev", "development", "true", "1", "on", "yes"}:
+                return True
+        return value
 
     # Database (future)
     # database_url: str = "sqlite:///./dev.db"

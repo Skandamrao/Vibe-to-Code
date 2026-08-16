@@ -135,7 +135,6 @@ export default function ImportProjectModal({ isOpen, onClose, onProjectLoaded })
 
     const renderStep = (key, label, activeMsg) => {
         const state = progressSteps[key];
-        const isPending = state === 'pending';
         const isActive = state === 'active';
         const isDone = state === 'done';
         
