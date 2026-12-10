@@ -16,6 +16,7 @@ function getTreeMetrics(root) {
         classes: 0,
         languages: new Map(),
         largeFiles: 0,
+        topFiles: [],
     };
 
     walkTree(root, (node) => {
@@ -28,17 +29,27 @@ function getTreeMetrics(root) {
         const language = node.language || 'plaintext';
         metrics.languages.set(language, (metrics.languages.get(language) || 0) + 1);
 
+        const lines = node.code ? node.code.split(/\r?\n/) : [];
+        const lineCount = lines.length;
         if (node.code) {
-            const lines = node.code.split(/\r?\n/);
-            metrics.loc += lines.length;
+            metrics.loc += lineCount;
             metrics.functions += (node.code.match(/\b(function|def)\s+[A-Za-z0-9_]+|=>/g) || []).length;
             metrics.classes += (node.code.match(/\bclass\s+[A-Za-z0-9_]+/g) || []).length;
-            if (lines.length > 400) metrics.largeFiles += 1;
+            if (lineCount > 400) metrics.largeFiles += 1;
         }
+        metrics.topFiles.push({
+            name: node.name,
+            path: node.path,
+            language,
+            loc: lineCount,
+        });
     });
+
+    metrics.topFiles.sort((a, b) => b.loc - a.loc);
 
     return {
         ...metrics,
+        topFiles: metrics.topFiles.slice(0, 5),
         languageEntries: [...metrics.languages.entries()].sort((a, b) => b[1] - a[1]),
     };
 }
@@ -53,15 +64,40 @@ function MetricTile({ label, value, detail, tone = 'neutral' }) {
     );
 }
 
+const WORKFLOW_STEPS = [
+    {
+        step: '01',
+        title: 'Import or Reopen',
+        detail: 'Load a local codebase, reopen a saved SQLite workspace, or explore the built-in fullstack sample.',
+    },
+    {
+        step: '02',
+        title: 'Visualize Structure & Logic',
+        detail: 'Inspect interactive folder trees, cross-file import dependencies, and Mermaid logic flowcharts per file.',
+    },
+    {
+        step: '03',
+        title: 'Intelligent Debugging',
+        detail: 'Run Python/C++ code in a safe sandbox and get plain-English root cause explanations and code fixes.',
+    },
+    {
+        step: '04',
+        title: 'Audit, Refactor & Rollback',
+        detail: 'Review security, package health, and AI patches before applying—with one-click snapshot rollback.',
+    },
+];
+
 export default function WorkspaceOverview({
     currentRoot,
     workspaceId,
     isLoaded,
     onImport,
+    onOpenLiveStudio,
     onOpenArchitecture,
     onOpenSearch,
     onOpenHealth,
     onOpenChat,
+    onInspectFile,
 }) {
     const localMetrics = useMemo(() => getTreeMetrics(currentRoot), [currentRoot]);
     const [remoteMetrics, setRemoteMetrics] = useState({ health: null, dependencies: null, cycles: null, snapshots: null });
@@ -100,13 +136,33 @@ export default function WorkspaceOverview({
         return (
             <main className="overview-empty">
                 <div className="overview-empty-panel">
-                    <div className="eyebrow">AI-native code intelligence</div>
-                    <h1>Import a project to build an explorable workspace.</h1>
+                    <div className="eyebrow">Vibe-To-Code Logic Visualizer</div>
+                    <h1>AI-Powered Programming Logic Visualisation and Intelligent Debugging Assistant</h1>
                     <p>
-                        The app reads local source files, stores them in a workspace, indexes symbols,
-                        and unlocks architecture maps, search, health metrics, chat, debugging, and refactor review.
+                        Import any local project or launch the sample codebase to generate AST symbol indexes,
+                        Mermaid logic flowcharts, dependency maps, security & architecture audits, and safe snapshot-backed refactors.
                     </p>
-                    <button className="primary-action" onClick={onImport}>Import Project</button>
+                    <div className="overview-actions" style={{ justifyContent: 'flex-start', marginTop: 18 }}>
+                        <button className="primary-action" onClick={onImport}>Import or Open Project</button>
+                        <button onClick={onOpenLiveStudio}>Open Live Code Studio</button>
+                    </div>
+
+                    <div className="workflow-grid">
+                        {WORKFLOW_STEPS.map((item) => (
+                            <div className="workflow-card" key={item.step}>
+                                <div className="workflow-step">{item.step}</div>
+                                <div className="workflow-title">{item.title}</div>
+                                <div className="workflow-detail">{item.detail}</div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="shortcut-strip">
+                        <span><kbd>Ctrl K</kbd> Command Palette</span>
+                        <span><kbd>Ctrl P</kbd> Symbol &amp; File Search</span>
+                        <span><kbd>Ctrl J</kbd> RAG AI Chat</span>
+                        <span><kbd>Ctrl B</kbd> Toggle Sidebar</span>
+                    </div>
                 </div>
             </main>
         );
@@ -121,13 +177,19 @@ export default function WorkspaceOverview({
         <main className="workspace-overview">
             <section className="overview-header">
                 <div>
-                    <div className="eyebrow">Project Intelligence</div>
+                    <div className="eyebrow">Vibe-To-Code Logic Visualizer · Project Intelligence</div>
                     <h1>{currentRoot?.name || 'Loaded Workspace'}</h1>
-                    <p>{localMetrics.files} files across {Math.max(localMetrics.folders - 1, 0)} folders. Metrics use uploaded workspace content and backend static analysis.</p>
+                    <p>
+                        {localMetrics.files} files across {Math.max(localMetrics.folders - 1, 0)} folders ·{' '}
+                        {localMetrics.languageEntries.length} language(s) ·{' '}
+                        AI-Powered Programming Logic Visualisation and Intelligent Debugging Assistant.
+                    </p>
                 </div>
                 <div className="overview-actions">
+                    <button onClick={onOpenLiveStudio}>Live Studio</button>
                     <button onClick={onOpenArchitecture}>Open Map</button>
                     <button onClick={onOpenSearch}>Search</button>
+                    <button onClick={onOpenHealth}>Health Center</button>
                     <button className="primary-action" onClick={onOpenChat}>Ask AI</button>
                 </div>
             </section>
@@ -177,7 +239,7 @@ export default function WorkspaceOverview({
                             <strong>{health?.avg_complexity ?? '...'}</strong>
                         </div>
                         <div>
-                            <span>Large files</span>
+                            <span>Large files (&gt;400 LOC)</span>
                             <strong>{localMetrics.largeFiles}</strong>
                         </div>
                     </div>
@@ -186,14 +248,21 @@ export default function WorkspaceOverview({
 
                 <div className="workspace-panel">
                     <div className="panel-heading">
-                        <h2>Recommended Next Actions</h2>
-                        <span>Real workflows</span>
+                        <h2>Largest Modules</h2>
+                        <span>Click to inspect</span>
                     </div>
-                    <div className="action-list">
-                        <button onClick={onOpenSearch}>Find functions, classes, and imports</button>
-                        <button onClick={onOpenArchitecture}>Inspect dependency and file maps</button>
-                        <button onClick={onOpenHealth}>Run security or architecture analysis</button>
-                        <button onClick={onOpenChat}>Ask a contextual codebase question</button>
+                    <div className="module-list">
+                        {localMetrics.topFiles.length ? localMetrics.topFiles.map((file) => (
+                            <button
+                                key={file.path}
+                                className="module-row"
+                                onClick={() => onInspectFile?.(file.path)}
+                                title={file.path}
+                            >
+                                <span className="module-name">{file.name}</span>
+                                <span className="module-meta">{file.language} · {file.loc} LOC</span>
+                            </button>
+                        )) : <div className="empty-note">No source files loaded.</div>}
                     </div>
                 </div>
             </section>

@@ -1,35 +1,35 @@
 import React, { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { 
-    getWorkspaceHealth, 
-    getCircularDependencies, 
-    runSecurityScan, 
+import {
+    getWorkspaceHealth,
+    getCircularDependencies,
+    runSecurityScan,
     getPackageIntelligence,
-    getArchitectureReview
+    getArchitectureReview,
 } from '../../services/api';
+import { ActivityIcon, CloseIcon } from '../Common/Icons';
 
 export default function HealthDashboardModal({ workspaceId, onClose }) {
     const [activeTab, setActiveTab] = useState('health');
-    
-    // States
+
     const [health, setHealth] = useState(null);
     const [cycles, setCycles] = useState(null);
     const [security, setSecurity] = useState(null);
     const [packages, setPackages] = useState(null);
     const [architecture, setArchitecture] = useState(null);
-    
+
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
     useEffect(() => {
         if (!workspaceId) return;
-        
+
         const loadInitialData = async () => {
             setLoading(true);
             try {
                 const [healthData, cyclesData] = await Promise.all([
                     getWorkspaceHealth(workspaceId),
-                    getCircularDependencies(workspaceId)
+                    getCircularDependencies(workspaceId),
                 ]);
                 setHealth(healthData);
                 setCycles(cyclesData.cycles || []);
@@ -39,7 +39,7 @@ export default function HealthDashboardModal({ workspaceId, onClose }) {
                 setLoading(false);
             }
         };
-        
+
         loadInitialData();
     }, [workspaceId]);
 
@@ -85,16 +85,16 @@ export default function HealthDashboardModal({ workspaceId, onClose }) {
     const handleExportReport = (reportType, data) => {
         if (!data) return;
         let content = '';
-        let filename = `${reportType}-report.md`;
+        const filename = `${reportType}-report.md`;
 
         if (reportType === 'security') {
             content = `# Security Review Report\n\n**Summary:** ${data.summary}\n\n## Findings\n\n`;
-            data.vulnerabilities?.forEach(v => {
+            data.vulnerabilities?.forEach((v) => {
                 content += `### [${v.severity}] ${v.file}\n**Description:** ${v.description}\n**Remediation:** ${v.remediation}\n\n`;
             });
         } else if (reportType === 'architecture') {
             content = `# Architecture Review Report\n\n**Score:** ${data.score}\n**Summary:** ${data.summary}\n\n## Findings\n\n`;
-            data.findings?.forEach(f => {
+            data.findings?.forEach((f) => {
                 content += `### ${f.title} (Impact: ${f.impact})\n${f.description}\n\n`;
             });
         }
@@ -108,165 +108,139 @@ export default function HealthDashboardModal({ workspaceId, onClose }) {
         URL.revokeObjectURL(url);
     };
 
-    const renderHealthCard = (title, value, subtitle, colorClass) => (
-        <div className={`p-4 rounded-xl border ${colorClass} bg-white shadow-sm flex flex-col`}>
-            <span className="text-sm font-semibold text-slate-500 mb-1">{title}</span>
-            <span className="text-3xl font-bold text-slate-800">{value}</span>
-            <span className="text-xs text-slate-400 mt-2">{subtitle}</span>
+    const renderHealthCard = (title, value, subtitle, accentClass = '') => (
+        <div className={`p-5 rounded-xl border vibe-surface flex flex-col ${accentClass}`}>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-subtle)] mb-2">{title}</span>
+            <span className="text-3xl font-extrabold text-[var(--text)]">{value}</span>
+            <span className="text-xs text-[var(--text-muted)] mt-2">{subtitle}</span>
         </div>
     );
 
+    const tabs = [
+        { id: 'health', label: 'Overview' },
+        { id: 'security', label: 'Security Scanner' },
+        { id: 'architecture', label: 'Architecture' },
+        { id: 'cycles', label: 'Circular Imports' },
+        { id: 'packages', label: 'Package Audit' },
+    ];
+
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden animate-fadeInUp">
-                
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 vibe-modal-backdrop animate-fadeIn">
+            <div className="vibe-modal-card rounded-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden animate-scaleIn">
                 {/* Header */}
-                <div className="flex items-center justify-between p-6 border-b border-slate-200 bg-slate-50">
+                <div className="flex items-center justify-between px-6 py-4 vibe-modal-header">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 text-xl">
-                            🩺
+                        <div className="w-9 h-9 rounded-lg bg-blue-500/15 flex items-center justify-center text-[var(--primary)]">
+                            <ActivityIcon size={18} />
                         </div>
                         <div>
-                            <h2 className="text-xl font-bold text-slate-800">Code Health Dashboard</h2>
-                            <p className="text-xs text-slate-500">Workspace Engineering Intelligence</p>
+                            <h2 className="text-base font-bold text-[var(--text)]">Code Health &amp; Intelligence Center</h2>
+                            <p className="text-[11px] text-[var(--text-subtle)]">Static complexity, security audit, cycles, and dependency diagnostics</p>
                         </div>
                     </div>
-                    <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200 rounded-full transition-colors">
-                        ✕
+                    <button onClick={onClose} className="p-1.5 rounded-lg vibe-btn-ghost" aria-label="Close health dashboard">
+                        <CloseIcon size={16} />
                     </button>
                 </div>
 
                 <div className="flex flex-1 overflow-hidden">
                     {/* Sidebar Tabs */}
-                    <div className="w-64 bg-slate-50 border-r border-slate-200 p-4 flex flex-col gap-2">
-                        <button 
-                            onClick={() => setActiveTab('health')}
-                            className={`p-3 rounded-xl text-left text-sm font-semibold transition-colors ${activeTab === 'health' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-200'}`}
-                        >
-                            📊 Overview
-                        </button>
-                        <button 
-                            onClick={() => setActiveTab('security')}
-                            className={`p-3 rounded-xl text-left text-sm font-semibold transition-colors ${activeTab === 'security' ? 'bg-rose-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-200'}`}
-                        >
-                            🛡️ Security Scanner
-                        </button>
-                        <button 
-                            onClick={() => setActiveTab('architecture')}
-                            className={`p-3 rounded-xl text-left text-sm font-semibold transition-colors ${activeTab === 'architecture' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-200'}`}
-                        >
-                            🏛️ Architecture
-                        </button>
-                        <button 
-                            onClick={() => setActiveTab('cycles')}
-                            className={`p-3 rounded-xl text-left text-sm font-semibold transition-colors ${activeTab === 'cycles' ? 'bg-amber-500 text-white shadow-md' : 'text-slate-600 hover:bg-slate-200'}`}
-                        >
-                            🔄 Circular Dependencies
-                        </button>
-                        <button 
-                            onClick={() => setActiveTab('packages')}
-                            className={`p-3 rounded-xl text-left text-sm font-semibold transition-colors ${activeTab === 'packages' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-200'}`}
-                        >
-                            📦 Package Intelligence
-                        </button>
+                    <div className="w-56 vibe-surface-elevated border-r border-[var(--border)] p-3 flex flex-col gap-1.5">
+                        {tabs.map((tab) => (
+                            <button
+                                key={tab.id}
+                                onClick={() => setActiveTab(tab.id)}
+                                className={`px-3.5 py-2.5 rounded-lg text-left text-xs font-semibold transition-colors ${
+                                    activeTab === tab.id
+                                        ? 'bg-[var(--primary-strong)] text-white shadow-sm'
+                                        : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--panel-soft)]'
+                                }`}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
                     </div>
 
                     {/* Main Content */}
-                    <div className="flex-1 p-6 overflow-y-auto bg-slate-50/50 relative">
+                    <div className="flex-1 p-6 overflow-y-auto vibe-surface-soft relative">
                         {loading && (
-                            <div className="absolute inset-0 bg-white/50 backdrop-blur-sm z-10 flex items-center justify-center">
-                                <div className="text-indigo-600 font-bold animate-pulse">Analyzing Workspace...</div>
-                            </div>
-                        )}
-                        
-                        {error && (
-                            <div className="mb-4 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
-                                ❌ {error}
+                            <div className="absolute inset-0 bg-[var(--bg)]/60 backdrop-blur-xs z-10 flex items-center justify-center">
+                                <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl vibe-surface border text-xs font-semibold text-[var(--primary)]">
+                                    <span className="w-4 h-4 border-2 border-[var(--border-strong)] border-t-[var(--primary)] rounded-full animate-spin" />
+                                    Analyzing Workspace…
+                                </div>
                             </div>
                         )}
 
-                        {/* --- TAB: HEALTH OVERVIEW --- */}
+                        {error && (
+                            <div className="mb-4 p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
+                                {error}
+                            </div>
+                        )}
+
                         {activeTab === 'health' && health && (
-                            <div className="space-y-6 animate-fadeIn">
-                                <h3 className="text-lg font-bold text-slate-700 mb-4">Workspace Health Metrics</h3>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="space-y-5 animate-fadeIn">
+                                <h3 className="text-sm font-bold text-[var(--text)]">Workspace Health Metrics</h3>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                     {renderHealthCard(
-                                        "Technical Debt Score", 
-                                        health.tech_debt_score, 
-                                        "0-100 (Lower is better)", 
-                                        health.tech_debt_score > 50 ? "border-rose-200 bg-rose-50/30" : "border-emerald-200 bg-emerald-50/30"
+                                        'Technical Debt Score',
+                                        health.tech_debt_score,
+                                        '0–100 scale (lower is healthier)',
+                                        health.tech_debt_score > 50 ? '!border-rose-500/40' : '!border-emerald-500/40'
                                     )}
-                                    {renderHealthCard(
-                                        "Avg Cyclomatic Complexity", 
-                                        health.avg_complexity, 
-                                        "Decision points per file", 
-                                        "border-indigo-200"
-                                    )}
-                                    {renderHealthCard(
-                                        "Total Lines of Code", 
-                                        health.total_loc.toLocaleString(), 
-                                        `Across ${health.file_count} files`, 
-                                        "border-sky-200"
-                                    )}
+                                    {renderHealthCard('Avg Cyclomatic Complexity', health.avg_complexity, 'Branch decision points per file')}
+                                    {renderHealthCard('Total Lines of Code', health.total_loc.toLocaleString(), `Across ${health.file_count} indexed files`)}
                                 </div>
-                                <div className="mt-8 p-6 bg-white rounded-xl border border-slate-200 shadow-sm">
-                                    <h4 className="text-md font-bold text-slate-700 mb-2">What does this mean?</h4>
-                                    <p className="text-sm text-slate-600 leading-relaxed">
-                                        The <strong>Technical Debt Score</strong> is a heuristic calculated from the average structural complexity and total volume of code. High cyclomatic complexity indicates files with many conditional branches, which are harder to test and maintain.
+                                <div className="p-5 vibe-surface rounded-xl border">
+                                    <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-subtle)] mb-2">Interpretation</h4>
+                                    <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                                        The <strong className="text-[var(--text)]">Technical Debt Score</strong> combines average Tree-sitter cyclomatic complexity and codebase size. Files with elevated branching density benefit from decomposition into smaller single-purpose functions.
                                     </p>
                                 </div>
                             </div>
                         )}
 
-                        {/* --- TAB: SECURITY SCANNER --- */}
                         {activeTab === 'security' && (
-                            <div className="space-y-6 animate-fadeIn">
-                                <div className="flex justify-between items-center mb-6">
+                            <div className="space-y-5 animate-fadeIn">
+                                <div className="flex justify-between items-center gap-4">
                                     <div>
-                                        <h3 className="text-lg font-bold text-slate-700">AI Vulnerability Scanner</h3>
-                                        <p className="text-sm text-slate-500">Scan code for XSS, SQLi, exposed secrets, and logic flaws.</p>
+                                        <h3 className="text-sm font-bold text-[var(--text)]">Vulnerability Scanner</h3>
+                                        <p className="text-xs text-[var(--text-muted)]">Scans for hardcoded secrets, unsafe execution sinks, XSS, and SQLi patterns.</p>
                                     </div>
-                                    <div className="flex gap-2">
+                                    <div className="flex gap-2 shrink-0">
                                         {security && (
-                                            <button 
-                                                onClick={() => handleExportReport('security', security)}
-                                                className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition-colors"
-                                            >
-                                                📥 Export Report
+                                            <button onClick={() => handleExportReport('security', security)} className="px-3.5 py-2 vibe-btn-secondary text-xs font-semibold rounded-lg">
+                                                Export MD
                                             </button>
                                         )}
-                                        <button 
-                                            onClick={handleRunSecurity}
-                                            disabled={loading}
-                                            className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50"
-                                        >
+                                        <button onClick={handleRunSecurity} disabled={loading} className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold rounded-lg disabled:opacity-50">
                                             Run Security Scan
                                         </button>
                                     </div>
                                 </div>
-                                
+
                                 {security ? (
                                     <div className="space-y-4">
-                                        <div className="p-4 bg-white border border-slate-200 rounded-xl shadow-sm text-sm text-slate-700 mb-6">
-                                            <strong>AI Summary:</strong> {security.summary}
+                                        <div className="p-4 vibe-surface border rounded-xl text-xs text-[var(--text-muted)]">
+                                            <strong className="text-[var(--text)]">Summary:</strong> {security.summary}
                                         </div>
                                         {security.vulnerabilities?.length === 0 ? (
-                                            <div className="p-6 text-center text-emerald-600 font-semibold bg-emerald-50 rounded-xl border border-emerald-200">
-                                                ✅ No major vulnerabilities detected!
+                                            <div className="p-6 text-center text-emerald-400 font-semibold text-xs bg-emerald-500/10 rounded-xl border border-emerald-500/25">
+                                                No major vulnerabilities detected.
                                             </div>
                                         ) : (
                                             security.vulnerabilities?.map((vuln, idx) => (
-                                                <div key={idx} className="bg-white border border-rose-200 rounded-xl overflow-hidden shadow-sm">
-                                                    <div className="bg-rose-50 px-4 py-2 border-b border-rose-200 flex justify-between items-center">
-                                                        <span className="font-mono text-xs font-bold text-rose-700 truncate w-2/3">{vuln.file}</span>
-                                                        <span className="px-2 py-1 text-[10px] uppercase font-bold bg-rose-200 text-rose-800 rounded-full">
+                                                <div key={idx} className="vibe-surface border border-rose-500/30 rounded-xl overflow-hidden">
+                                                    <div className="bg-rose-500/10 px-4 py-2.5 border-b border-rose-500/20 flex justify-between items-center">
+                                                        <span className="font-mono text-xs font-bold text-rose-300 truncate w-2/3">{vuln.file}</span>
+                                                        <span className="px-2 py-0.5 text-[10px] uppercase font-bold bg-rose-500/20 text-rose-300 rounded-full">
                                                             {vuln.severity}
                                                         </span>
                                                     </div>
-                                                    <div className="p-4 text-sm">
-                                                        <p className="text-slate-800 font-semibold mb-2">{vuln.description}</p>
-                                                        <div className="bg-slate-100 p-3 rounded-lg border border-slate-200 mt-3 text-slate-700 prose prose-sm max-w-none">
-                                                            <strong>Remediation:</strong>
+                                                    <div className="p-4 text-xs space-y-2.5">
+                                                        <p className="text-[var(--text)] font-semibold">{vuln.description}</p>
+                                                        <div className="vibe-surface-soft p-3 rounded-lg border text-[var(--text-muted)] prose prose-sm max-w-none">
+                                                            <strong className="text-[var(--text)]">Remediation:</strong>
                                                             <ReactMarkdown>{vuln.remediation}</ReactMarkdown>
                                                         </div>
                                                     </div>
@@ -275,46 +249,42 @@ export default function HealthDashboardModal({ workspaceId, onClose }) {
                                         )}
                                     </div>
                                 ) : (
-                                    <div className="text-center py-12 text-slate-400">
-                                        Click "Run Security Scan" to analyze the workspace.
+                                    <div className="text-center py-12 text-xs text-[var(--text-subtle)]">
+                                        Click “Run Security Scan” to audit the workspace.
                                     </div>
                                 )}
                             </div>
                         )}
 
-                        {/* --- TAB: CIRCULAR DEPENDENCIES --- */}
                         {activeTab === 'cycles' && (
-                            <div className="space-y-6 animate-fadeIn">
-                                <h3 className="text-lg font-bold text-slate-700 mb-2">Circular Dependencies</h3>
-                                <p className="text-sm text-slate-500 mb-6">
-                                    Circular imports can cause runtime errors and make code refactoring difficult.
-                                </p>
-                                
+                            <div className="space-y-4 animate-fadeIn">
+                                <div>
+                                    <h3 className="text-sm font-bold text-[var(--text)]">Circular Dependencies</h3>
+                                    <p className="text-xs text-[var(--text-muted)]">Circular imports increase coupling and can trigger initialization errors.</p>
+                                </div>
+
                                 {!cycles ? (
-                                    <div className="text-slate-400">Loading...</div>
+                                    <div className="text-xs text-[var(--text-subtle)]">Loading…</div>
                                 ) : cycles.length === 0 ? (
-                                    <div className="p-6 text-center text-emerald-600 font-semibold bg-emerald-50 rounded-xl border border-emerald-200">
-                                        ✅ No circular dependencies found!
+                                    <div className="p-6 text-center text-emerald-400 font-semibold text-xs bg-emerald-500/10 rounded-xl border border-emerald-500/25">
+                                        No circular dependencies detected.
                                     </div>
                                 ) : (
-                                    <div className="space-y-4">
+                                    <div className="space-y-3">
                                         {cycles.map((cycle, idx) => (
-                                            <div key={idx} className="bg-white p-4 rounded-xl border border-amber-300 shadow-sm">
-                                                <div className="flex items-center gap-2 mb-3">
-                                                    <span className="text-amber-500">⚠️</span>
-                                                    <span className="font-semibold text-amber-900">Cycle Detected</span>
-                                                </div>
-                                                <div className="flex flex-wrap items-center gap-2 text-sm font-mono text-slate-600">
+                                            <div key={idx} className="vibe-surface p-4 rounded-xl border border-amber-500/35">
+                                                <div className="text-xs font-semibold text-amber-400 mb-2.5">Cycle #{idx + 1}</div>
+                                                <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[var(--text-muted)]">
                                                     {cycle.map((node, i) => (
                                                         <React.Fragment key={i}>
-                                                            <span className="bg-slate-100 px-2 py-1 rounded border border-slate-200 truncate max-w-[200px]" title={node}>
+                                                            <span className="vibe-surface-soft px-2 py-1 rounded border truncate max-w-[200px]" title={node}>
                                                                 {node.split('/').pop()}
                                                             </span>
-                                                            {i < cycle.length - 1 && <span className="text-amber-500">→</span>}
+                                                            {i < cycle.length - 1 && <span className="text-amber-400">→</span>}
                                                         </React.Fragment>
                                                     ))}
-                                                    <span className="text-amber-500">→</span>
-                                                    <span className="bg-slate-100 px-2 py-1 rounded border border-slate-200 truncate max-w-[200px] opacity-70" title={cycle[0]}>
+                                                    <span className="text-amber-400">→</span>
+                                                    <span className="vibe-surface-soft px-2 py-1 rounded border opacity-75 truncate max-w-[200px]" title={cycle[0]}>
                                                         {cycle[0].split('/').pop()}
                                                     </span>
                                                 </div>
@@ -325,83 +295,65 @@ export default function HealthDashboardModal({ workspaceId, onClose }) {
                             </div>
                         )}
 
-                        {/* --- TAB: PACKAGE INTELLIGENCE --- */}
                         {activeTab === 'packages' && (
-                            <div className="space-y-6 animate-fadeIn">
-                                <div className="flex justify-between items-center mb-6">
+                            <div className="space-y-5 animate-fadeIn">
+                                <div className="flex justify-between items-center gap-4">
                                     <div>
-                                        <h3 className="text-lg font-bold text-slate-700">Package Intelligence</h3>
-                                        <p className="text-sm text-slate-500">Analyze package.json or requirements.txt for outdated deps and CVEs.</p>
+                                        <h3 className="text-sm font-bold text-[var(--text)]">Package Intelligence</h3>
+                                        <p className="text-xs text-[var(--text-muted)]">Inspects `package.json` and `requirements.txt` manifests.</p>
                                     </div>
-                                    <button 
-                                        onClick={handleRunPackageIntel}
-                                        disabled={loading}
-                                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50"
-                                    >
+                                    <button onClick={handleRunPackageIntel} disabled={loading} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg disabled:opacity-50">
                                         Analyze Dependencies
                                     </button>
                                 </div>
 
                                 {packages ? (
                                     <div className="space-y-4">
-                                        <div className="p-4 bg-white border border-slate-200 rounded-xl shadow-sm text-sm text-slate-700 mb-6">
-                                            <strong>AI Summary:</strong> {packages.summary}
+                                        <div className="p-4 vibe-surface border rounded-xl text-xs text-[var(--text-muted)]">
+                                            <strong className="text-[var(--text)]">Summary:</strong> {packages.summary}
                                         </div>
                                         {packages.insights?.length === 0 ? (
-                                            <div className="p-6 text-center text-slate-500 bg-slate-100 rounded-xl border border-slate-200">
-                                                No specific insights generated or no dependency files found.
+                                            <div className="p-6 text-center text-xs text-[var(--text-subtle)] vibe-surface rounded-xl border">
+                                                No insights generated or no dependency manifests found.
                                             </div>
                                         ) : (
-                                            <div className="grid grid-cols-1 gap-4">
+                                            <div className="grid grid-cols-1 gap-3">
                                                 {packages.insights?.map((insight, idx) => (
-                                                    <div key={idx} className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex gap-4">
-                                                        <div className="mt-1">
-                                                            {insight.type === 'security' ? '🚨' : insight.type === 'outdated' ? '🕰️' : '💡'}
+                                                    <div key={idx} className="vibe-surface border rounded-xl p-4">
+                                                        <div className="flex items-center gap-2 mb-1">
+                                                            <span className="font-mono text-xs font-bold text-[var(--text)]">{insight.package}</span>
+                                                            <span className="text-[10px] uppercase tracking-wider font-bold text-[var(--primary)] bg-blue-500/10 border border-blue-500/25 px-2 py-0.5 rounded-full">
+                                                                {insight.type}
+                                                            </span>
                                                         </div>
-                                                        <div>
-                                                            <div className="flex items-center gap-2 mb-1">
-                                                                <span className="font-mono text-sm font-bold text-slate-800">{insight.package}</span>
-                                                                <span className="text-[10px] uppercase tracking-wider font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                                                                    {insight.type}
-                                                                </span>
-                                                            </div>
-                                                            <p className="text-sm text-slate-600">{insight.description}</p>
-                                                        </div>
+                                                        <p className="text-xs text-[var(--text-muted)]">{insight.description}</p>
                                                     </div>
                                                 ))}
                                             </div>
                                         )}
                                     </div>
                                 ) : (
-                                    <div className="text-center py-12 text-slate-400">
-                                        Click "Analyze Dependencies" to read dependency files.
+                                    <div className="text-center py-12 text-xs text-[var(--text-subtle)]">
+                                        Click “Analyze Dependencies” to audit package manifests.
                                     </div>
                                 )}
                             </div>
                         )}
 
-                        {/* --- TAB: ARCHITECTURE REVIEW --- */}
                         {activeTab === 'architecture' && (
-                            <div className="space-y-6 animate-fadeIn">
-                                <div className="flex justify-between items-center mb-6">
+                            <div className="space-y-5 animate-fadeIn">
+                                <div className="flex justify-between items-center gap-4">
                                     <div>
-                                        <h3 className="text-lg font-bold text-slate-700">Architecture Review</h3>
-                                        <p className="text-sm text-slate-500">Analyze coupling, structural bottlenecks, and separation of concerns.</p>
+                                        <h3 className="text-sm font-bold text-[var(--text)]">Architecture Review</h3>
+                                        <p className="text-xs text-[var(--text-muted)]">Evaluates coupling, oversized modules, and structural bottlenecks.</p>
                                     </div>
-                                    <div className="flex gap-2">
+                                    <div className="flex gap-2 shrink-0">
                                         {architecture && (
-                                            <button 
-                                                onClick={() => handleExportReport('architecture', architecture)}
-                                                className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition-colors"
-                                            >
-                                                📥 Export Report
+                                            <button onClick={() => handleExportReport('architecture', architecture)} className="px-3.5 py-2 vibe-btn-secondary text-xs font-semibold rounded-lg">
+                                                Export MD
                                             </button>
                                         )}
-                                        <button 
-                                            onClick={handleRunArchitecture}
-                                            disabled={loading}
-                                            className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50"
-                                        >
+                                        <button onClick={handleRunArchitecture} disabled={loading} className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold rounded-lg disabled:opacity-50">
                                             Review Architecture
                                         </button>
                                     </div>
@@ -409,52 +361,51 @@ export default function HealthDashboardModal({ workspaceId, onClose }) {
 
                                 {architecture ? (
                                     <div className="space-y-4">
-                                        <div className="flex items-center gap-6 p-6 bg-white border border-slate-200 rounded-xl shadow-sm mb-6">
-                                            <div className="flex flex-col items-center justify-center w-24 h-24 rounded-full bg-slate-50 border-4 border-slate-200 shrink-0">
-                                                <span className={`text-4xl font-black ${
-                                                    ['A', 'B'].includes(architecture.score) ? 'text-emerald-500' :
-                                                    ['C'].includes(architecture.score) ? 'text-amber-500' : 'text-rose-500'
+                                        <div className="flex items-center gap-5 p-5 vibe-surface border rounded-xl">
+                                            <div className="flex items-center justify-center w-20 h-20 rounded-full vibe-surface-soft border-2 border-[var(--border-strong)] shrink-0">
+                                                <span className={`text-3xl font-black ${
+                                                    ['A', 'B'].includes(architecture.score) ? 'text-emerald-400' :
+                                                    architecture.score === 'C' ? 'text-amber-400' : 'text-rose-400'
                                                 }`}>
                                                     {architecture.score}
                                                 </span>
                                             </div>
                                             <div>
-                                                <h4 className="text-lg font-bold text-slate-800 mb-1">AI Architecture Grade</h4>
-                                                <p className="text-sm text-slate-600">{architecture.summary}</p>
+                                                <h4 className="text-sm font-bold text-[var(--text)] mb-1">Architecture Grade</h4>
+                                                <p className="text-xs text-[var(--text-muted)] leading-relaxed">{architecture.summary}</p>
                                             </div>
                                         </div>
 
                                         {architecture.findings?.length === 0 ? (
-                                            <div className="p-6 text-center text-slate-500 bg-slate-100 rounded-xl border border-slate-200">
-                                                No specific architectural findings.
+                                            <div className="p-6 text-center text-xs text-[var(--text-subtle)] vibe-surface rounded-xl border">
+                                                No major architectural findings.
                                             </div>
                                         ) : (
-                                            <div className="grid grid-cols-1 gap-4">
+                                            <div className="grid grid-cols-1 gap-3">
                                                 {architecture.findings?.map((finding, idx) => (
-                                                    <div key={idx} className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-                                                        <div className="flex items-center gap-2 mb-2">
-                                                            <span className={`px-2 py-1 text-[10px] uppercase font-bold rounded-full ${
-                                                                finding.impact === 'High' ? 'bg-rose-100 text-rose-700' :
-                                                                finding.impact === 'Medium' ? 'bg-amber-100 text-amber-700' : 'bg-sky-100 text-sky-700'
+                                                    <div key={idx} className="vibe-surface border rounded-xl p-4">
+                                                        <div className="flex items-center gap-2 mb-1.5">
+                                                            <span className={`px-2 py-0.5 text-[10px] uppercase font-bold rounded-full ${
+                                                                finding.impact === 'High' ? 'bg-rose-500/15 text-rose-400' :
+                                                                finding.impact === 'Medium' ? 'bg-amber-500/15 text-amber-400' : 'bg-sky-500/15 text-sky-400'
                                                             }`}>
                                                                 {finding.impact} Impact
                                                             </span>
-                                                            <span className="font-bold text-slate-800 text-sm">{finding.title}</span>
+                                                            <span className="font-bold text-[var(--text)] text-xs">{finding.title}</span>
                                                         </div>
-                                                        <p className="text-sm text-slate-600">{finding.description}</p>
+                                                        <p className="text-xs text-[var(--text-muted)]">{finding.description}</p>
                                                     </div>
                                                 ))}
                                             </div>
                                         )}
                                     </div>
                                 ) : (
-                                    <div className="text-center py-12 text-slate-400">
-                                        Click "Review Architecture" to analyze the workspace.
+                                    <div className="text-center py-12 text-xs text-[var(--text-subtle)]">
+                                        Click “Review Architecture” to evaluate the workspace.
                                     </div>
                                 )}
                             </div>
                         )}
-
                     </div>
                 </div>
             </div>

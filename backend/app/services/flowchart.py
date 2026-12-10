@@ -1,8 +1,9 @@
 # ──────────────────────────────────────────────────────────
-#  flowchart.py  –  Code → Mermaid.js Diagram via AI
-#  Uses Gemini AI to support any programming language.
+#  flowchart.py  –  Code → Mermaid.js Diagram (AST + AI)
 # ──────────────────────────────────────────────────────────
 
+from app.services.ast_parser import parse_code
+from app.services.python_ast_flowchart import build_python_ast_flowchart
 from app.utils.ai_client import chat
 
 SYSTEM_PROMPT = """
@@ -15,13 +16,22 @@ You must return a JSON object with two fields:
 Only return valid JSON. Do not return any other text.
 """
 
+
 async def generate_flowchart(code: str, language: str) -> dict:
     """Return { mermaidCode, summary } for the given source code."""
-    code = code.strip()
-    if not code:
+    stripped = code.strip()
+    if not stripped:
         return {"mermaidCode": "graph TD\n  Empty[Empty source file]", "summary": "Empty source file."}
 
-    user_prompt = f"Language: {language}\n\nCode:\n{code}"
+    # Deterministic control-flow AST engine for Python (matches Slides 6-8 & 12)
+    if language.lower().strip() == "python":
+        ast_result = build_python_ast_flowchart(code)
+        return {
+            "mermaidCode": ast_result["mermaidCode"],
+            "summary": ast_result["summary"],
+        }
+
+    user_prompt = f"Language: {language}\n\nCode:\n{stripped}"
 
     try:
         response = await chat(
@@ -29,29 +39,44 @@ async def generate_flowchart(code: str, language: str) -> dict:
             user_prompt=user_prompt,
             model="gemini-2.0-flash",
             temperature=0.1,
-            json_mode=True
+            json_mode=True,
         )
 
         if isinstance(response, dict):
             if "raw" in response:
-                return _fallback(f"Failed to parse JSON: {response['raw'][:50]}...")
+                return _ast_fallback(code, language, "Failed to parse AI JSON; showing AST structure.")
             if "_mock" in response:
-                # If mock response from AI client (missing key)
-                return _fallback("Missing Gemini API Key. Cannot generate flowchart.")
-            
-            # Normal response
+                return _ast_fallback(code, language, "AI service unavailable (check GEMINI_API_KEY); showing AST structure.")
+
             return {
                 "mermaidCode": response.get("mermaidCode", "graph TD\n A[Error generating graph]"),
-                "summary": response.get("summary", "Analysis completed.")
+                "summary": response.get("summary", "Analysis completed."),
             }
-        return _fallback("Unexpected AI response format.")
+        return _ast_fallback(code, language, "Unexpected AI response format; showing AST structure.")
 
     except Exception as e:
-        return _fallback(f"AI generation failed: {str(e)}")
+        return _ast_fallback(code, language, f"AI generation failed ({str(e)}); showing AST structure.")
 
-def _fallback(msg: str) -> dict:
-    safe = msg.replace('"', "'")
+
+def _ast_fallback(code: str, language: str, note: str) -> dict:
+    """Build a valid Mermaid diagram from AST entities when AI is unavailable."""
+    parsed = parse_code(code, language)
+    lines = ["graph TD", f'    Root["{language.upper()} Module ({parsed.loc} lines)"]']
+    idx = 0
+    for cls in parsed.classes[:12]:
+        idx += 1
+        safe = cls.replace('"', "'")
+        lines.append(f'    N{idx}["Class: {safe}"]')
+        lines.append(f"    Root --> N{idx}")
+    for fn in parsed.functions[:15]:
+        idx += 1
+        safe = fn.replace('"', "'")
+        lines.append(f'    N{idx}["fn {safe}()"]')
+        lines.append(f"    Root --> N{idx}")
+    if idx == 0:
+        lines.append(f'    Info["Complexity: {parsed.complexity} | LOC: {parsed.loc}"]')
+        lines.append("    Root --> Info")
     return {
-        "mermaidCode": f'graph TD\n    ERR["{safe}"]',
-        "summary": "Error generating flowchart."
+        "mermaidCode": "\n".join(lines),
+        "summary": f"{note} Detected {len(parsed.classes)} classes, {len(parsed.functions)} functions, {len(parsed.imports)} imports across {parsed.loc} lines.",
     }

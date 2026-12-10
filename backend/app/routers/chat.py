@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 from typing import Optional, List
 from sqlalchemy.orm import Session
+import os
 
 from app.config import settings
 from app.utils.ai_client import chat
@@ -128,7 +129,19 @@ async def global_chat(req: GlobalChatRequest, db: Session = Depends(get_db)):
             temperature=0.5,
             json_mode=False
         )
-        return {"answer": str(response_text), "context_files": list(context_files)}
+        if isinstance(response_text, dict):
+            base_msg = response_text.get("explanation") or response_text.get("raw") or str(response_text)
+            if relevant_chunks:
+                snippets = "\n\n".join(
+                    f"**{chunk.file_path}**\n```\n{chunk.content[:400].strip()}\n```"
+                    for chunk in relevant_chunks[:3]
+                )
+                answer = f"{base_msg}\n\n### Top Matching Context\n{snippets}"
+            else:
+                answer = base_msg
+        else:
+            answer = str(response_text)
+        return {"answer": answer, "context_files": list(context_files)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -157,15 +170,28 @@ async def run_ai_tool(req: AIToolRequest, system_prompt: str) -> AIToolResponse:
             temperature=0.2,
             json_mode=True
         )
-        if isinstance(result, dict) and "patches" in result:
-            return result
+        if isinstance(result, dict):
+            if "patches" in result:
+                return AIToolResponse(
+                    explanation=result.get("explanation", "Completed."),
+                    patches=result.get("patches", []),
+                )
+            if "_mock" in result:
+                return AIToolResponse(
+                    explanation=result.get("explanation", "AI service unavailable. Configure a valid GEMINI_API_KEY."),
+                    patches=[],
+                )
         raise ValueError("Invalid AI response format.")
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/tests", response_model=AIToolResponse)
 async def generate_tests(req: AIToolRequest):
     """Generate unit tests for the provided code."""
+    base, ext = os.path.splitext(req.file_path)
+    test_path = f"{base}_test{ext}" if ext else f"{req.file_path}_test"
     system_prompt = f"""
     You are an expert QA Engineer. Generate comprehensive unit tests for this code.
     If testing frameworks are needed, assume standard ones (e.g., pytest for Python, Jest for JS).
@@ -174,7 +200,7 @@ async def generate_tests(req: AIToolRequest):
         "explanation": "Brief description of the tests generated.",
         "patches": [
             {{
-                "file_path": "{req.file_path.replace('.', '_test.')}",
+                "file_path": "{test_path}",
                 "new_content": "Complete test file source code."
             }}
         ]

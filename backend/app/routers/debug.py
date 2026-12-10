@@ -14,7 +14,7 @@ router = APIRouter()
 
 class DebugRequest(BaseModel):
     code: str = Field(..., max_length=10000)
-    language: str = Field(..., pattern=r"^(python|cpp|c\+\+|c|javascript|other)$")
+    language: str = Field(..., min_length=1, max_length=50)
     selectedLine: int | None = None
     errorMessage: str | None = None
     testInput: str | None = None

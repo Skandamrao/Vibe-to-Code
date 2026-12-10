@@ -5,6 +5,7 @@ import CommandPalette from '../Search/CommandPalette';
 import WorkspaceOverview from '../Workspace/WorkspaceOverview';
 
 const ProjectMap = lazy(() => import('../Map/ProjectMap'));
+const LiveStudio = lazy(() => import('../Live/LiveStudio'));
 const DetailsPanel = lazy(() => import('../Sidebar/DetailsPanel'));
 const HistoryPanel = lazy(() => import('../Sidebar/HistoryPanel'));
 const ImportProjectModal = lazy(() => import('../Workspace/ImportProjectModal'));
@@ -25,11 +26,13 @@ export default function AppLayout({
     isLoaded,
     workspaceId,
     onLoadProject,
+    onReload,
     onSelect,
     onDrillInto,
     onNavigate,
 }) {
     const [activeView, setActiveView] = useState('overview');
+    const [liveInitialFile, setLiveInitialFile] = useState(null);
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [panelOpen, setPanelOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
@@ -97,18 +100,40 @@ export default function AppLayout({
 
     const handleNavigate = (viewId) => {
         if (viewId === 'search') return setSearchOpen(true);
-        if (viewId === 'chat') return setGlobalChatOpen((value) => !value);
+        if (viewId === 'chat') {
+            setHistoryOpen(false);
+            return setGlobalChatOpen((value) => !value);
+        }
         if (viewId === 'health') return setHealthOpen(true);
         if (viewId === 'apis') return setApiExplorerOpen(true);
-        if (viewId === 'history') return setHistoryOpen(true);
+        if (viewId === 'history') {
+            setGlobalChatOpen(false);
+            return setHistoryOpen(true);
+        }
         if (viewId === 'settings') return setSettingsOpen(true);
         setActiveView(viewId);
+    };
+
+    const handleProjectLoaded = (payload) => {
+        onLoadProject(payload);
+        setActiveView('overview');
+    };
+
+    const handleOpenInLiveStudio = (node) => {
+        if (!node || node.type === 'folder') return;
+        setLiveInitialFile({
+            name: node.name,
+            language: node.language || 'python',
+            code: node.code || '',
+        });
+        setActiveView('live');
     };
 
     const commands = useMemo(() => [
         { id: 'open-project', label: 'Open Project', section: 'Workspace', shortcut: '', action: () => setImportOpen(true), keywords: 'import reload folder' },
         { id: 'overview', label: 'Open Overview', section: 'Workspace', shortcut: '1', action: () => setActiveView('overview'), keywords: 'dashboard metrics' },
-        { id: 'architecture', label: 'Open Architecture Map', section: 'Workspace', shortcut: '2', action: () => setActiveView('architecture'), disabled: !isLoaded, keywords: 'graph file tree dependency' },
+        { id: 'live', label: 'Open Live Code Studio', section: 'Workspace', shortcut: '2', action: () => setActiveView('live'), keywords: 'editor flowchart live sandbox debugger tutor' },
+        { id: 'architecture', label: 'Open Architecture Map', section: 'Workspace', shortcut: '3', action: () => setActiveView('architecture'), disabled: !isLoaded, keywords: 'graph file tree dependency' },
         { id: 'search', label: 'Search Codebase', section: 'Navigation', shortcut: 'Ctrl P', action: () => setSearchOpen(true), disabled: !isLoaded, keywords: 'files functions classes imports' },
         { id: 'chat', label: 'Open AI Chat', section: 'AI', shortcut: 'Ctrl J', action: () => setGlobalChatOpen(true), disabled: !isLoaded, keywords: 'ask rag context' },
         { id: 'health', label: 'Open Health Center', section: 'Analysis', action: () => setHealthOpen(true), disabled: !isLoaded, keywords: 'security dependency package architecture cycles' },
@@ -121,18 +146,25 @@ export default function AppLayout({
     return (
         <div className="app-shell">
             <Suspense fallback={<SurfaceFallback />}>
-                <HistoryPanel
-                    isOpen={historyOpen}
-                    onClose={() => setHistoryOpen(false)}
-                    workspaceId={workspaceId}
-                />
-                <ImportProjectModal isOpen={importOpen} onClose={() => setImportOpen(false)} onProjectLoaded={onLoadProject} />
-                <SearchModal
-                    isOpen={searchOpen}
-                    onClose={() => setSearchOpen(false)}
-                    workspaceId={workspaceId}
-                    onSelectFile={handleSelectFileFromSearch}
-                />
+                {historyOpen && (
+                    <HistoryPanel
+                        isOpen={historyOpen}
+                        onClose={() => setHistoryOpen(false)}
+                        workspaceId={workspaceId}
+                        onReload={onReload}
+                    />
+                )}
+                {importOpen && (
+                    <ImportProjectModal isOpen={importOpen} onClose={() => setImportOpen(false)} onProjectLoaded={handleProjectLoaded} />
+                )}
+                {searchOpen && (
+                    <SearchModal
+                        isOpen={searchOpen}
+                        onClose={() => setSearchOpen(false)}
+                        workspaceId={workspaceId}
+                        onSelectFile={handleSelectFileFromSearch}
+                    />
+                )}
             </Suspense>
             {commandOpen && (
                 <CommandPalette isOpen={commandOpen} onClose={() => setCommandOpen(false)} commands={commands} />
@@ -161,7 +193,9 @@ export default function AppLayout({
                     <ApiExplorerModal workspaceId={workspaceId} onClose={() => setApiExplorerOpen(false)} />
                 )}
 
-                <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+                {settingsOpen && (
+                    <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+                )}
             </Suspense>
 
             <div className="workspace-frame">
@@ -187,16 +221,22 @@ export default function AppLayout({
                         </div>
                     )}
 
-                    {activeView === 'overview' || !isLoaded ? (
+                    {activeView === 'live' ? (
+                        <Suspense fallback={<SurfaceFallback />}>
+                            <LiveStudio initialFile={liveInitialFile} />
+                        </Suspense>
+                    ) : activeView === 'overview' || !isLoaded ? (
                         <WorkspaceOverview
                             currentRoot={currentRoot}
                             workspaceId={workspaceId}
                             isLoaded={isLoaded}
                             onImport={() => setImportOpen(true)}
+                            onOpenLiveStudio={() => setActiveView('live')}
                             onOpenArchitecture={() => setActiveView('architecture')}
                             onOpenSearch={() => setSearchOpen(true)}
                             onOpenHealth={() => setHealthOpen(true)}
                             onOpenChat={() => setGlobalChatOpen(true)}
+                            onInspectFile={handleSelectFileFromSearch}
                         />
                     ) : (
                         <Suspense fallback={<SurfaceFallback />}>
@@ -213,14 +253,18 @@ export default function AppLayout({
                         </Suspense>
                     )}
 
-                    <Suspense fallback={null}>
-                        <DetailsPanel
-                            node={selectedNode}
-                            isOpen={panelOpen}
-                            onToggle={() => setPanelOpen(!panelOpen)}
-                            workspaceId={workspaceId}
-                        />
-                    </Suspense>
+                    {isLoaded && activeView !== 'live' && (
+                        <Suspense fallback={null}>
+                            <DetailsPanel
+                                node={selectedNode}
+                                isOpen={panelOpen}
+                                onToggle={() => setPanelOpen(!panelOpen)}
+                                workspaceId={workspaceId}
+                                onReload={onReload}
+                                onOpenInLive={handleOpenInLiveStudio}
+                            />
+                        </Suspense>
+                    )}
                 </section>
             </div>
 

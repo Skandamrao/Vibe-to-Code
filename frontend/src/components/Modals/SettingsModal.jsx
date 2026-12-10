@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CloseIcon, SettingsIcon } from '../Common/Icons';
 
 const DEFAULT_IGNORED = ['node_modules', '.git', '.venv', 'venv', '__pycache__', 'dist', 'build', '.cache', '.next'];
 
@@ -31,66 +32,69 @@ export default function SettingsModal({ isOpen, onClose }) {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
-            <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-scaleIn">
-                <div className="flex items-center justify-between p-6 border-b border-slate-200 bg-slate-50">
-                    <h2 className="text-xl font-bold text-slate-800">Workspace Settings</h2>
-                    <button onClick={onClose} className="text-slate-400 hover:text-slate-600 transition-colors" aria-label="Close settings">
-                        X
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 vibe-modal-backdrop animate-fadeIn">
+            <div className="vibe-modal-card rounded-xl w-full max-w-md overflow-hidden animate-scaleIn">
+                <div className="flex items-center justify-between px-5 py-4 vibe-modal-header">
+                    <div className="flex items-center gap-2">
+                        <SettingsIcon size={17} className="text-[var(--primary)]" />
+                        <h2 className="text-base font-bold text-[var(--text)]">Workspace Settings</h2>
+                    </div>
+                    <button onClick={onClose} className="p-1 rounded vibe-btn-ghost" aria-label="Close settings">
+                        <CloseIcon size={16} />
                     </button>
                 </div>
 
-                <div className="p-6 space-y-6 bg-white">
+                <div className="p-5 space-y-5 vibe-surface">
                     <div>
-                        <label className="block text-sm font-bold text-slate-700 mb-2">
+                        <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
                             Ignored Directories
                         </label>
-                        <p className="text-xs text-slate-500 mb-2">
+                        <p className="text-xs text-[var(--text-subtle)] mb-2">
                             Comma-separated folder names skipped during local import.
                         </p>
                         <textarea
                             value={ignoredDirs}
                             onChange={(event) => setIgnoredDirs(event.target.value)}
-                            className="w-full border border-slate-300 rounded-lg p-3 text-sm font-mono text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
+                            className="w-full vibe-input rounded-lg p-3 text-xs font-mono"
                             rows="3"
                         />
                     </div>
 
                     <div>
-                        <label className="block text-sm font-bold text-slate-700 mb-2">
+                        <label className="block text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
                             Max File Size (KB)
                         </label>
-                        <p className="text-xs text-slate-500 mb-2">
-                            Files larger than this are ignored to keep imports responsive.
+                        <p className="text-xs text-[var(--text-subtle)] mb-2">
+                            Files larger than this are skipped to keep indexing responsive.
                         </p>
                         <input
                             type="number"
                             value={maxFileSize}
                             onChange={(event) => setMaxFileSize(event.target.value)}
-                            className="w-full border border-slate-300 rounded-lg p-3 text-sm font-mono text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
+                            className="w-full vibe-input rounded-lg p-2.5 text-xs font-mono"
                             min="100"
                             max="5000"
                         />
                     </div>
                 </div>
 
-                <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-between items-center">
+                <div className="px-5 py-3.5 vibe-modal-footer flex justify-between items-center">
                     <button
                         onClick={handleReset}
-                        className="text-sm font-semibold text-slate-500 hover:text-slate-700 transition-colors"
+                        className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
                     >
-                        Reset to Defaults
+                        Reset Defaults
                     </button>
                     <div className="flex gap-2">
                         <button
                             onClick={onClose}
-                            className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 bg-slate-100 rounded-lg transition-colors"
+                            className="px-3.5 py-1.5 text-xs font-semibold vibe-btn-secondary rounded-lg transition-colors"
                         >
                             Cancel
                         </button>
                         <button
                             onClick={handleSave}
-                            className="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-colors"
+                            className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[var(--primary-strong)] hover:opacity-90 rounded-lg transition-opacity"
                         >
                             Save Settings
                         </button>

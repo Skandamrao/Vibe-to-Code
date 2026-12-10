@@ -73,8 +73,8 @@ async def chat(
 def _mock_response(prompt: str) -> dict:
     """Fallback response when API key is missing or API fails."""
     return {
-        "explanation": "Gemini API key not configured. Set GEMINI_API_KEY in your .env file to enable AI-powered explanations.",
-        "fixSuggestion": "# Add to backend/.env:\n# GEMINI_API_KEY=your-key-here",
+        "explanation": "Gemini AI is unavailable (GEMINI_API_KEY is missing, invalid, or quota exceeded). Configure a valid GEMINI_API_KEY in backend/.env to enable AI-powered analysis.",
+        "fixSuggestion": "# Set a valid key in backend/.env:\n# GEMINI_API_KEY=your-key-here",
         "concept": "API Configuration",
         "_mock": True,
     }

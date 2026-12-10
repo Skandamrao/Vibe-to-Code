@@ -14,7 +14,7 @@ router = APIRouter()
 
 class FlowchartRequest(BaseModel):
     code: str = Field(..., max_length=10000)
-    language: str = Field(..., pattern=r"^(python|cpp|c\+\+|c|javascript|other)$")
+    language: str = Field(..., min_length=1, max_length=50)
 
 
 class FlowchartResponse(BaseModel):

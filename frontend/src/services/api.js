@@ -97,6 +97,20 @@ export async function createWorkspace(name) {
     return res.json();
 }
 
+export async function listWorkspaces() {
+    const res = await fetch(`${API_BASE}/api/workspace/`);
+    if (!res.ok) throw new Error(`Failed to list workspaces: ${res.status}`);
+    return res.json();
+}
+
+export async function deleteWorkspace(workspaceId) {
+    const res = await fetch(`${API_BASE}/api/workspace/${workspaceId}`, {
+        method: 'DELETE',
+    });
+    if (!res.ok) throw new Error(`Failed to delete workspace: ${res.status}`);
+    return res.json();
+}
+
 export async function uploadFiles(workspaceId, files) {
     const res = await fetch(`${API_BASE}/api/workspace/${workspaceId}/files`, {
         method: 'POST',
@@ -261,5 +275,37 @@ export async function generateCleanup(workspaceId, code, language, filePath) {
         body: JSON.stringify({ workspace_id: workspaceId, code, language, file_path: filePath }),
     });
     if (!res.ok) throw new Error(`Failed to generate cleanup plan: ${res.status}`);
+    return res.json();
+}
+
+export async function analyzeLiveCode(code, language, { includeAi = true, runSandbox = false, testInput = '' } = {}) {
+    const res = await fetch(`${API_BASE}/api/live/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            code,
+            language,
+            include_ai: includeAi,
+            run_sandbox: runSandbox,
+            test_input: testInput,
+        }),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Live analysis error: ${res.status}`);
+    }
+    return res.json();
+}
+
+export async function runSandboxCode(code, language, testInput = '') {
+    const res = await fetch(`${API_BASE}/api/live/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, language, test_input: testInput }),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Sandbox execution error: ${res.status}`);
+    }
     return res.json();
 }

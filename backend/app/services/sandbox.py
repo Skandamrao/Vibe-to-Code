@@ -38,11 +38,7 @@ def _run_python(code: str, test_input: str, timeout: int) -> dict:
     with tempfile.NamedTemporaryFile(
         mode="w", suffix=".py", delete=False, encoding="utf-8"
     ) as f:
-        # Combine code + test input if provided
-        full_code = code
-        if test_input:
-            full_code += "\n\n# --- Test Input ---\n" + test_input
-        f.write(full_code)
+        f.write(code)
         f.flush()
         tmp_path = f.name
 
@@ -52,6 +48,7 @@ def _run_python(code: str, test_input: str, timeout: int) -> dict:
             capture_output=True,
             text=True,
             timeout=timeout,
+            input=test_input if test_input else None,
             cwd=tempfile.gettempdir(),
             env={
                 "PATH": os.environ.get("PATH", ""),

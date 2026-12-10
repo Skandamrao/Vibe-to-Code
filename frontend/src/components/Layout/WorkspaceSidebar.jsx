@@ -1,25 +1,39 @@
+import {
+    ActivityIcon,
+    FileCodeIcon,
+    GitBranchIcon,
+    HistoryIcon,
+    LayoutGridIcon,
+    PlugIcon,
+    PlusIcon,
+    SearchIcon,
+    SettingsIcon,
+    SparklesIcon,
+} from '../Common/Icons';
+
 const NAV_GROUPS = [
     {
         label: 'Workspace',
         items: [
-            { id: 'overview', label: 'Overview', shortcut: '1' },
-            { id: 'architecture', label: 'Architecture', shortcut: '2' },
+            { id: 'overview', label: 'Overview', shortcut: '1', Icon: LayoutGridIcon },
+            { id: 'live', label: 'Live Studio', shortcut: '2', Icon: FileCodeIcon },
+            { id: 'architecture', label: 'Architecture', shortcut: '3', Icon: GitBranchIcon },
         ],
     },
     {
         label: 'Intelligence',
         items: [
-            { id: 'search', label: 'Search', shortcut: 'Ctrl+P' },
-            { id: 'chat', label: 'AI Chat', shortcut: 'Ctrl+J' },
-            { id: 'health', label: 'Health', shortcut: '' },
-            { id: 'apis', label: 'APIs', shortcut: '' },
+            { id: 'search', label: 'Search', shortcut: 'Ctrl+P', Icon: SearchIcon },
+            { id: 'chat', label: 'AI Chat', shortcut: 'Ctrl+J', Icon: SparklesIcon },
+            { id: 'health', label: 'Health', shortcut: '', Icon: ActivityIcon },
+            { id: 'apis', label: 'APIs', shortcut: '', Icon: PlugIcon },
         ],
     },
     {
         label: 'System',
         items: [
-            { id: 'history', label: 'Snapshots', shortcut: '' },
-            { id: 'settings', label: 'Settings', shortcut: '' },
+            { id: 'history', label: 'Snapshots', shortcut: '', Icon: HistoryIcon },
+            { id: 'settings', label: 'Settings', shortcut: '', Icon: SettingsIcon },
         ],
     },
 ];
@@ -40,15 +54,15 @@ export default function WorkspaceSidebar({
                 <div className="project-mark" aria-hidden="true">V</div>
                 {!isCollapsed && (
                     <div className="min-w-0">
-                        <div className="project-title">Vibe-to-Code</div>
-                        <div className="project-subtitle">{isLoaded ? 'Workspace active' : 'No project loaded'}</div>
+                        <div className="project-title">Vibe-To-Code</div>
+                        <div className="project-subtitle">{isLoaded ? 'Logic Visualizer' : 'Ready to import'}</div>
                     </div>
                 )}
             </div>
 
             <button className="sidebar-primary" onClick={onLoadProject}>
-                <span aria-hidden="true">+</span>
-                {!isCollapsed && <span>{isLoaded ? 'Reload Project' : 'Import Project'}</span>}
+                <PlusIcon size={15} />
+                {!isCollapsed && <span>{isLoaded ? 'Switch / Import' : 'Import Project'}</span>}
             </button>
 
             <nav className="sidebar-nav">
@@ -56,8 +70,9 @@ export default function WorkspaceSidebar({
                     <div className="sidebar-group" key={group.label}>
                         {!isCollapsed && <div className="sidebar-group-label">{group.label}</div>}
                         {group.items.map((item) => {
-                            const requiresWorkspace = !['settings'].includes(item.id);
-                            const disabled = requiresWorkspace && !isLoaded && item.id !== 'overview';
+                            const requiresWorkspace = !['settings', 'overview', 'live'].includes(item.id);
+                            const disabled = requiresWorkspace && !isLoaded;
+                            const IconComponent = item.Icon;
                             return (
                                 <button
                                     key={item.id}
@@ -66,7 +81,7 @@ export default function WorkspaceSidebar({
                                     disabled={disabled}
                                     title={isCollapsed ? item.label : undefined}
                                 >
-                                    <span className="sidebar-item-dot" aria-hidden="true" />
+                                    <IconComponent size={15} className="shrink-0 opacity-85" />
                                     {!isCollapsed && <span className="sidebar-item-label">{item.label}</span>}
                                     {!isCollapsed && item.shortcut && <span className="sidebar-shortcut">{item.shortcut}</span>}
                                 </button>

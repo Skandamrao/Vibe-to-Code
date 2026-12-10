@@ -4,13 +4,14 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from typing import List, Optional
 from datetime import datetime
 import os
+import re
 
 from app.database import get_db
-from app.models.db_models import Workspace, WorkspaceFile
+from app.models.db_models import Workspace, WorkspaceFile, FileIndex, CodeChunk
 
 router = APIRouter()
 
@@ -23,9 +24,7 @@ class WorkspaceOut(BaseModel):
     name: str
     created_at: datetime
     
-    class Config:
-        orm_mode = True
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class FileUpload(BaseModel):
     file_path: str
@@ -71,16 +70,29 @@ def upload_files(workspace_id: int, batch: FileUploadBatch, db: Session = Depend
     for f in batch.files:
         # Feature 29: Safe File System Boundaries (Prevent Path Traversal)
         clean_path = f.file_path.replace("\\", "/")
-        if ".." in clean_path or clean_path.startswith("/") or clean_path.startswith("C:"):
+        if (
+            ".." in clean_path.split("/")
+            or clean_path.startswith("/")
+            or os.path.isabs(clean_path)
+            or re.match(r"^[A-Za-z]:", clean_path)
+        ):
             raise HTTPException(status_code=400, detail=f"Invalid file path detected: {clean_path}")
 
-        db_file = WorkspaceFile(
-            workspace_id=workspace_id,
-            file_path=clean_path,
-            content=f.content,
-            language=f.language
-        )
-        db.add(db_file)
+        existing = db.query(WorkspaceFile).filter(
+            WorkspaceFile.workspace_id == workspace_id,
+            WorkspaceFile.file_path == clean_path,
+        ).first()
+        if existing:
+            existing.content = f.content
+            existing.language = f.language
+        else:
+            db_file = WorkspaceFile(
+                workspace_id=workspace_id,
+                file_path=clean_path,
+                content=f.content,
+                language=f.language
+            )
+            db.add(db_file)
     
     db.commit()
     return {"message": f"Saved {len(batch.files)} files."}
@@ -130,3 +142,17 @@ def get_workspace_tree(workspace_id: int, db: Session = Depends(get_db)):
             current = child
             
     return root
+
+
+@router.delete("/{workspace_id}")
+def delete_workspace(workspace_id: int, db: Session = Depends(get_db)):
+    """Delete a workspace and all associated files, indexes, chunks, and snapshots."""
+    ws = db.query(Workspace).filter(Workspace.id == workspace_id).first()
+    if not ws:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+
+    db.query(FileIndex).filter(FileIndex.workspace_id == workspace_id).delete()
+    db.query(CodeChunk).filter(CodeChunk.workspace_id == workspace_id).delete()
+    db.delete(ws)
+    db.commit()
+    return {"message": f"Workspace {workspace_id} deleted."}

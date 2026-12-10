@@ -1,3 +1,12 @@
+import {
+    MoonIcon,
+    PanelLeftIcon,
+    SearchIcon,
+    SettingsIcon,
+    SparklesIcon,
+    SunIcon,
+} from '../Common/Icons';
+
 export default function TopBar({
     isLoaded,
     activeView,
@@ -17,33 +26,39 @@ export default function TopBar({
                 <button
                     className="icon-command"
                     onClick={onToggleSidebar}
-                    title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                    title={sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
                     aria-label="Toggle sidebar"
                 >
-                    <span aria-hidden="true">{sidebarCollapsed ? '>' : '<'}</span>
+                    <PanelLeftIcon />
                 </button>
-                <div className="workspace-identity">
-                    <div className="workspace-name">{currentRoot?.name || 'Vibe-to-Code Map Explorer'}</div>
-                    <div className="workspace-context">
-                        {isLoaded ? `Workspace / ${activeView}` : 'Ready to import a project'}
+                <div className="workspace-identity min-w-0">
+                    <div className="workspace-name">{currentRoot?.name || 'Vibe-To-Code Logic Visualizer'}</div>
+                    <div className="workspace-context truncate">
+                        {isLoaded ? `Workspace / ${activeView}` : 'AI-Powered Programming Logic Visualisation & Intelligent Debugging Assistant'}
                     </div>
                 </div>
             </div>
 
             <button className="command-search" onClick={onOpenCommandPalette}>
-                <span>Run command</span>
+                <span className="flex items-center gap-2">
+                    <SearchIcon size={14} />
+                    <span>Run command or jump to view…</span>
+                </span>
                 <kbd>Ctrl K</kbd>
             </button>
 
             <div className="command-actions">
                 {isLoaded && (
                     <button className="text-command" onClick={onOpenSearch}>
-                        Search <kbd>Ctrl P</kbd>
+                        <SearchIcon size={14} />
+                        <span>Search</span>
+                        <kbd>Ctrl P</kbd>
                     </button>
                 )}
                 {isLoaded && (
                     <button className="text-command text-command--primary" onClick={onToggleGlobalChat}>
-                        AI Chat
+                        <SparklesIcon size={14} />
+                        <span>AI Chat</span>
                     </button>
                 )}
                 <button
@@ -52,10 +67,10 @@ export default function TopBar({
                     title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
                     aria-label="Toggle theme"
                 >
-                    <span aria-hidden="true">{theme === 'dark' ? 'L' : 'D'}</span>
+                    {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
                 </button>
-                <button className="icon-command" onClick={onToggleSettings} title="Settings" aria-label="Open settings">
-                    <span aria-hidden="true">...</span>
+                <button className="icon-command" onClick={onToggleSettings} title="Workspace Settings" aria-label="Open settings">
+                    <SettingsIcon />
                 </button>
             </div>
         </header>

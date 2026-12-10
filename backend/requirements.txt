@@ -11,6 +11,7 @@ tree_sitter_python
 tree_sitter_javascript
 tree_sitter_typescript
 sqlalchemy>=2.0.0
+cachetools>=5.3.0
 
 # Development / Testing
 pytest>=8.3.0

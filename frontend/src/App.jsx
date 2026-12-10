@@ -14,6 +14,7 @@ export default function App() {
     isLoaded,
     workspaceId,
     loadProject,
+    reloadWorkspace,
     selectNode,
     drillInto,
     navigateTo,
@@ -27,6 +28,7 @@ export default function App() {
       isLoaded={isLoaded}
       workspaceId={workspaceId}
       onLoadProject={loadProject}
+      onReload={reloadWorkspace}
       onSelect={selectNode}
       onDrillInto={drillInto}
       onNavigate={navigateTo}

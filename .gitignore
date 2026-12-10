@@ -20,38 +20,21 @@ build/
 # ─── OS Files ────────────────────────────────────────────
 .DS_Store
 Thumbs.db
-# ─── Dependencies ────────────────────────────────────────
-node_modules/
-
-# ─── Build Output ────────────────────────────────────────
-dist/
-build/
-
-# ─── Environment Variables ───────────────────────────────
-.env
-.env.local
-.env.*.local
-
-# ─── Editor / IDE ────────────────────────────────────────
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# ─── OS Files ────────────────────────────────────────────
-.DS_Store
-Thumbs.db
 
 # ─── Logs ────────────────────────────────────────────────
 *.log
 npm-debug.log*
 
-# ─── Test / Coverage ────────────────────────────────────
+# ─── Python / Backend / Databases ────────────────────────
 coverage/
 venv/
 backend/venv/
 __pycache__/
 *.pyc
 *.pyo
+.pytest_cache/
+backend/.pytest_cache/
 vibe.db
+backend/vibe.db
+*.sqlite
+*.sqlite3

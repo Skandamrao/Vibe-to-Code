@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from app.config import settings
-from app.routers import project, debug, history, chat, workspace, analysis, refactor
+from app.routers import project, debug, history, chat, workspace, analysis, refactor, live
 from app.routers import flowchart_router
 from app.middleware.logger import LoggerMiddleware
 from app.database import engine, Base
@@ -23,8 +23,8 @@ async def lifespan(app: FastAPI):
 
 # ── App Instance ──────────────────────────────────────────
 app = FastAPI(
-    title="Vibe-to-Code Logic Visualizer API",
-    description="Backend API for the Vibe-to-Code Map Explorer — provides code analysis, flowchart generation, and AI-powered debug explanations.",
+    title="Vibe-To-Code Logic Visualizer API",
+    description="AI-Powered Programming Logic Visualisation and Intelligent Debugging Assistant — provides AST code analysis, Mermaid logic flowcharts, dependency graphs, RAG search, and AI-powered debugging.",
     version="2.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -52,6 +52,7 @@ app.include_router(chat.router,              prefix="/api/chat",      tags=["Cha
 app.include_router(workspace.router,         prefix="/api/workspace", tags=["Workspace"])
 app.include_router(analysis.router,          prefix="/api/analysis",  tags=["Analysis"])
 app.include_router(refactor.router,          prefix="/api/refactor",  tags=["Refactor"])
+app.include_router(live.router,              prefix="/api/live",      tags=["Live Studio"])
 
 
 # ── Health Check ──────────────────────────────────────────

@@ -88,14 +88,30 @@ async def suggest_refactor(req: RefactorRequest, db: Session = Depends(get_db)):
             temperature=0.2,
             json_mode=True
         )
-        return result
+        if isinstance(result, dict):
+            if "_mock" in result:
+                return RefactorResponse(
+                    explanation=result.get("explanation", "AI service unavailable. Configure a valid GEMINI_API_KEY."),
+                    patches=[]
+                )
+            if "patches" in result:
+                return RefactorResponse(
+                    explanation=result.get("explanation", "Refactoring plan generated."),
+                    patches=result.get("patches", [])
+                )
+        raise ValueError("Unexpected AI response format.")
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/apply")
 def apply_patches(req: ApplyPatchRequest, db: Session = Depends(get_db)):
     """Apply patches and create a rollback snapshot."""
-    
+    ws = db.query(Workspace).filter(Workspace.id == req.workspace_id).first()
+    if not ws:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+
     # 1. Create snapshot of old data
     old_data = []
     for patch in req.patches:
@@ -172,6 +188,10 @@ def rollback_snapshot(snapshot_id: int, db: Session = Depends(get_db)):
 @router.get("/snapshots/{workspace_id}")
 def get_snapshots(workspace_id: int, db: Session = Depends(get_db)):
     """Get all snapshots for a workspace."""
+    ws = db.query(Workspace).filter(Workspace.id == workspace_id).first()
+    if not ws:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+
     snapshots = db.query(Snapshot).filter(
         Snapshot.workspace_id == workspace_id
     ).order_by(Snapshot.created_at.desc()).all()

@@ -1,18 +1,31 @@
 /* ──────────────────────────────────────────────────────────
    DetailsTabs
    Tabbed content inside the detail panel:
-   Overview | Logic Map | Human-Speak Debugger
+   Overview | Logic Map | Debugger | AI Copilot | Impact
    ────────────────────────────────────────────────────────── */
 
 import { lazy, Suspense, useState, useCallback } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { getFlowchart, getDebugExplanation, suggestRefactor, applyPatches, getImpactAnalysis, generateTests, generateDocs, generateCleanup } from '../../services/api';
+import {
+    getFlowchart,
+    getDebugExplanation,
+    suggestRefactor,
+    applyPatches,
+    getImpactAnalysis,
+    generateTests,
+    generateDocs,
+    generateCleanup,
+} from '../../services/api';
 
 const TABS = ['Overview', 'Logic Map', 'Debugger', 'AI Copilot', 'Impact'];
 const MermaidDiagram = lazy(() => import('../Map/MermaidDiagram'));
 
-export default function DetailsTabs({ node, workspaceId, onReload }) {
+export default function DetailsTabs({ node, workspaceId, onReload, onOpenInLive }) {
     const [activeTab, setActiveTab] = useState(0);
+
+    const isFolder = node?.type === 'folder';
+    const nodeCode = node?.code || '';
+    const nodeLanguage = node?.language || 'python';
 
     // Logic Map state
     const [mermaidCode, setMermaidCode] = useState(null);
@@ -20,8 +33,8 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
     const [flowLoading, setFlowLoading] = useState(false);
     const [flowError, setFlowError] = useState('');
 
-    // Debugger state
-    const [debugCode, setDebugCode] = useState('');
+    // Debugger state (reset per node via key={node.id} in DetailsPanel)
+    const [debugCode, setDebugCode] = useState(isFolder ? '' : nodeCode);
     const [debugLine, setDebugLine] = useState('');
     const [debugError, setDebugError] = useState('');
     const [debugStackTrace, setDebugStackTrace] = useState('');
@@ -35,7 +48,7 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
     const [refactorPrompt, setRefactorPrompt] = useState('');
     const [refactorLoading, setRefactorLoading] = useState(false);
     const [refactorError, setRefactorError] = useState('');
-    const [refactorResult, setRefactorResult] = useState(null); 
+    const [refactorResult, setRefactorResult] = useState(null);
     const [applyLoading, setApplyLoading] = useState(false);
     const [applySuccess, setApplySuccess] = useState('');
 
@@ -43,13 +56,9 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
     const [impactResult, setImpactResult] = useState(null);
     const [impactLoading, setImpactLoading] = useState(false);
     const [impactError, setImpactError] = useState('');
+    const [copiedCode, setCopiedCode] = useState(false);
+    const [copiedMermaid, setCopiedMermaid] = useState(false);
 
-    const isFolder = node?.type === 'folder';
-    // Use actual node code if available
-    const nodeCode = node?.code || '';
-    const nodeLanguage = node?.language || 'python';
-
-    // ── Folder Diagram Generator ───────────────────────────
     const getFolderGraph = useCallback((folderNode) => {
         if (!folderNode.children || folderNode.children.length === 0) {
             return 'graph TD\n  Empty[Empty Folder]';
@@ -61,24 +70,17 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
 
         folderNode.children.forEach((child, i) => {
             const childId = `C${i}`;
-
-            // Using standard mermaid shapes
             if (child.type === 'folder') {
-                graph += `  ${childId}["📁 ${child.name}"]\n`;
+                graph += `  ${childId}["Folder: ${child.name}"]\n`;
             } else {
-                graph += `  ${childId}("📄 ${child.name}")\n`;
+                graph += `  ${childId}("${child.name}")\n`;
             }
-
             graph += `  ${rootId} --> ${childId}\n`;
         });
-
-        graph += '  classDef folder fill:#eef2ff,stroke:#6366f1,stroke-width:2px;\n';
-        graph += '  classDef file fill:#ecfdf5,stroke:#10b981,stroke-width:1px;\n';
 
         return graph;
     }, []);
 
-    // ── Generate Flowchart ─────────────────────────────────
     const handleGenerateFlowchart = useCallback(async () => {
         setFlowLoading(true);
         setFlowError('');
@@ -87,17 +89,15 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
 
         try {
             if (isFolder) {
-                // Generate structural diagram for folder
                 const graph = getFolderGraph(node);
                 setMermaidCode(graph);
                 setFlowSummary(`Folder structure for '${node.name}' with ${node.children?.length || 0} items.`);
             } else if (nodeCode) {
-                // Generate logic map for file via Backend API
                 const result = await getFlowchart(nodeCode, nodeLanguage);
                 setMermaidCode(result.mermaidCode);
                 setFlowSummary(result.summary);
             } else {
-                setFlowError("No source code available for this file.");
+                setFlowError('No source code available for this file.');
             }
         } catch (err) {
             setFlowError(err.message);
@@ -106,15 +106,14 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
         }
     }, [node, nodeCode, nodeLanguage, isFolder, getFolderGraph]);
 
-    // ── Debug Explain ──────────────────────────────────────
     const handleDebugExplain = useCallback(async () => {
-        const code = debugCode || nodeCode || `x = [1, 2, 3]\nprint(x[99])`;
+        const code = debugCode.trim() ? debugCode : `x = [1, 2, 3]\nprint(x[99])`;
         setDebugLoading(true);
         try {
             const result = await getDebugExplanation(
                 code,
                 nodeLanguage,
-                debugLine ? parseInt(debugLine) : null,
+                debugLine ? parseInt(debugLine, 10) : null,
                 debugError || null,
                 null,
                 debugStackTrace || null,
@@ -124,7 +123,17 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
             );
             setDebugResult(result);
         } catch (err) {
-            setDebugResult({ explanation: `API error: ${err.message}`, fixSuggestion: '', root_cause: '', affected_code: '', confidence: '', related_files: '', test_recommendation: '' });
+            setDebugResult({
+                explanation: `API error: ${err.message}`,
+                fixSuggestion: '',
+                root_cause: '',
+                affected_code: '',
+                confidence: '',
+                related_files: '',
+                test_recommendation: '',
+                concept: '',
+                stdout: '',
+            });
         } finally {
             setDebugLoading(false);
         }
@@ -136,11 +145,9 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
         debugExpected,
         debugLine,
         debugStackTrace,
-        nodeCode,
         nodeLanguage,
     ]);
 
-    // ── Refactor Code ──────────────────────────────────────
     const handleRefactor = async (e) => {
         e.preventDefault();
         if (!refactorPrompt.trim() || !workspaceId) return;
@@ -172,11 +179,10 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
             if (toolType === 'tests') data = await generateTests(workspaceId, nodeCode, nodeLanguage, node.path);
             if (toolType === 'docs') data = await generateDocs(workspaceId, nodeCode, nodeLanguage, node.path);
             if (toolType === 'cleanup') data = await generateCleanup(workspaceId, nodeCode, nodeLanguage, node.path);
-            
-            // Reusing the refactorResult state for the Diff UI
+
             setRefactorResult({
-                explanation: `Generated via AI ${toolType.toUpperCase()} tool.`,
-                patches: data.patches || []
+                explanation: data?.explanation || `Generated via AI ${toolType.toUpperCase()} tool.`,
+                patches: data?.patches || [],
             });
             setRefactorPrompt(`AI Tool: ${toolType}`);
         } catch (err) {
@@ -187,8 +193,8 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
     };
 
     const handleApplyPatches = async () => {
-        if (!refactorResult?.patches || !workspaceId) return;
-        
+        if (!refactorResult?.patches?.length || !workspaceId) return;
+
         setApplyLoading(true);
         setRefactorError('');
         try {
@@ -202,7 +208,6 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
         }
     };
 
-    // ── Impact Analysis ─────────────────────────────────────
     const handleImpactAnalysis = async () => {
         if (!node || !workspaceId) return;
         setImpactLoading(true);
@@ -220,21 +225,26 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
 
     if (!node) return null;
 
+    const lineCount = nodeCode ? nodeCode.split(/\r?\n/).length : 0;
+    const fnCount = nodeCode ? (nodeCode.match(/\b(function|def)\s+[A-Za-z0-9_]+|=>/g) || []).length : 0;
+    const clsCount = nodeCode ? (nodeCode.match(/\bclass\s+[A-Za-z0-9_]+/g) || []).length : 0;
+    const impCount = nodeCode ? (nodeCode.match(/^\s*(import|from)\s+/gm) || []).length : 0;
+
     return (
         <div>
             {/* ── Tab Strip ──────────────────────────────────── */}
-            <div className="flex border-b border-slate-200">
+            <div className="flex items-center justify-between border-b border-[var(--border)] px-1.5">
                 {TABS.map((tab, i) => (
                     <button
                         key={tab}
                         onClick={() => setActiveTab(i)}
                         className={`
-              flex-1 py-2.5 text-xs font-semibold transition-colors cursor-pointer
-              ${activeTab === i
-                                ? 'text-indigo-600 border-b-2 border-indigo-600 bg-indigo-50/50'
-                                : 'text-slate-400 hover:text-slate-600'
+                            px-1 py-2.5 text-[10px] font-semibold tracking-tight whitespace-nowrap transition-colors cursor-pointer border-b-2
+                            ${activeTab === i
+                                ? 'text-[var(--primary)] border-[var(--primary)]'
+                                : 'text-[var(--text-subtle)] border-transparent hover:text-[var(--text)]'
                             }
-            `}
+                        `}
                     >
                         {tab}
                     </button>
@@ -242,44 +252,95 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
             </div>
 
             {/* ── Tab Content ────────────────────────────────── */}
-            <div className="p-4 text-sm animate-fadeIn" key={`${activeTab}-${node.id}`}>
+            <div className="p-4 text-xs animate-fadeIn" key={`${activeTab}-${node.id}`}>
 
                 {/* ═══ TAB 0: Overview ═══════════════════════════ */}
                 {activeTab === 0 && (
                     <div className="space-y-4">
-                        <p className="text-slate-600 leading-relaxed">
-                            {node.description || 'No description available.'}
+                        <p className="text-[var(--text-muted)] leading-relaxed">
+                            {node.description || (isFolder ? `Directory containing ${node.children?.length || 0} item(s).` : `${nodeLanguage.toUpperCase()} source module.`)}
                         </p>
-                        <div className="space-y-2">
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs font-semibold text-slate-400 uppercase w-14">Type</span>
-                                <span className={`px-2 py-0.5 text-xs font-bold rounded-full ${isFolder ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                                    {isFolder ? '📁 Folder' : '📄 File'}
+                        <div className="grid grid-cols-2 gap-2">
+                            <div className="p-2.5 rounded-lg vibe-surface-soft border">
+                                <span className="text-[var(--text-subtle)] uppercase block text-[10px] font-bold">Type</span>
+                                <span className="font-semibold text-[var(--text)] mt-1 block">
+                                    {isFolder ? 'Folder' : 'Source File'}
                                 </span>
                             </div>
                             {node.language && (
-                                <div className="flex items-center gap-2">
-                                    <span className="text-xs font-semibold text-slate-400 uppercase w-14">Lang</span>
-                                    <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-700">{node.language}</span>
+                                <div className="p-2.5 rounded-lg vibe-surface-soft border">
+                                    <span className="text-[var(--text-subtle)] uppercase block text-[10px] font-bold">Language</span>
+                                    <span className="font-semibold text-[var(--primary)] mt-1 block">{node.language}</span>
                                 </div>
                             )}
+                            {!isFolder && nodeCode && (
+                                <>
+                                    <div className="p-2.5 rounded-lg vibe-surface-soft border">
+                                        <span className="text-[var(--text-subtle)] uppercase block text-[10px] font-bold">Size</span>
+                                        <span className="font-semibold text-[var(--text)] mt-1 block">{lineCount} lines · {nodeCode.length} chars</span>
+                                    </div>
+                                    <div className="p-2.5 rounded-lg vibe-surface-soft border">
+                                        <span className="text-[var(--text-subtle)] uppercase block text-[10px] font-bold">Symbols</span>
+                                        <span className="font-semibold text-[var(--text)] mt-1 block">{fnCount} fn · {clsCount} cls · {impCount} imp</span>
+                                    </div>
+                                </>
+                            )}
                             {isFolder && node.children && (
-                                <div className="flex items-center gap-2">
-                                    <span className="text-xs font-semibold text-slate-400 uppercase w-14">Items</span>
-                                    <span className="text-slate-600">{node.children.length} children</span>
+                                <div className="p-2.5 rounded-lg vibe-surface-soft border">
+                                    <span className="text-[var(--text-subtle)] uppercase block text-[10px] font-bold">Contents</span>
+                                    <span className="font-semibold text-[var(--text)] mt-1 block">{node.children.length} direct items</span>
                                 </div>
                             )}
                         </div>
+
+                        <div className="flex flex-wrap gap-2">
+                            <button
+                                onClick={() => setActiveTab(1)}
+                                className="flex-1 px-3 py-2 text-xs font-semibold text-white bg-[var(--primary-strong)] hover:opacity-90 rounded-lg transition-opacity"
+                            >
+                                Logic Map
+                            </button>
+                            {!isFolder && (
+                                <button
+                                    onClick={() => setActiveTab(2)}
+                                    className="flex-1 px-3 py-2 text-xs font-semibold vibe-btn-secondary rounded-lg transition-colors"
+                                >
+                                    Debug Code
+                                </button>
+                            )}
+                            {!isFolder && onOpenInLive && (
+                                <button
+                                    onClick={() => onOpenInLive(node)}
+                                    className="w-full px-3 py-2 text-xs font-semibold text-[var(--primary)] bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 rounded-lg transition-colors"
+                                >
+                                    Open in Live Code Studio
+                                </button>
+                            )}
+                        </div>
+
                         {nodeCode && (
                             <div>
-                                <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Source Preview</p>
-                                <pre className="text-xs bg-slate-900 text-green-400 p-3 rounded-lg overflow-auto max-h-40 leading-relaxed" style={{ fontFamily: 'var(--font-mono)' }}>
+                                <div className="flex items-center justify-between mb-2">
+                                    <p className="text-[10px] font-bold text-[var(--text-subtle)] uppercase tracking-wider">Source Preview</p>
+                                    <button
+                                        onClick={() => {
+                                            navigator.clipboard.writeText(nodeCode).then(() => {
+                                                setCopiedCode(true);
+                                                setTimeout(() => setCopiedCode(false), 1500);
+                                            });
+                                        }}
+                                        className="text-[11px] font-semibold text-[var(--primary)] hover:underline"
+                                    >
+                                        {copiedCode ? '✓ Copied' : 'Copy Source'}
+                                    </button>
+                                </div>
+                                <pre className="text-[11px] bg-[#0b1019] text-emerald-300 border border-[var(--border)] p-3 rounded-lg overflow-auto max-h-52 leading-relaxed" style={{ fontFamily: 'var(--font-mono)' }}>
                                     {nodeCode}
                                 </pre>
                             </div>
                         )}
                         {!nodeCode && !isFolder && (
-                            <div className="text-xs text-slate-400 italic">No source code preview available.</div>
+                            <div className="text-xs text-[var(--text-subtle)] italic">No source code preview available.</div>
                         )}
                     </div>
                 )}
@@ -287,53 +348,68 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
                 {/* ═══ TAB 1: Logic Map ══════════════════════════ */}
                 {activeTab === 1 && (
                     <div className="space-y-3">
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-[var(--text-muted)]">
                             {isFolder
-                                ? "Visualize the folder structure and its contents."
-                                : "Generate a flowchart of the code logic using AST analysis."}
+                                ? 'Visualize the folder hierarchy and nested modules.'
+                                : 'Generate an interactive Mermaid flowchart of the code logic using AI or AST fallback.'}
                         </p>
 
                         <button
                             onClick={handleGenerateFlowchart}
                             disabled={flowLoading}
-                            className="w-full px-3 py-2 text-xs font-semibold text-white bg-gradient-to-r from-indigo-500 to-purple-600 rounded-lg hover:shadow-md disabled:opacity-50 transition-all cursor-pointer"
+                            className="w-full px-3 py-2 text-xs font-semibold text-white bg-[var(--primary-strong)] rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer"
                         >
-                            {flowLoading ? '⏳ Analysing…' : (isFolder ? '🗂️ View Structure' : '🧠 Generate Logic Map')}
+                            {flowLoading ? 'Analysing…' : (isFolder ? 'View Folder Structure' : 'Generate Logic Map')}
                         </button>
 
                         {flowError && (
-                            <div className="p-2 text-xs text-red-600 bg-red-50 rounded-lg border border-red-200">
-                                ⚠️ {flowError}
+                            <div className="p-2.5 text-xs text-rose-300 bg-rose-500/15 rounded-lg border border-rose-500/30">
+                                {flowError}
                             </div>
                         )}
 
                         {flowSummary && (
-                            <div className="p-2 text-xs text-indigo-700 bg-indigo-50 rounded-lg border border-indigo-200">
-                                <strong>Summary:</strong> {flowSummary}
+                            <div className="p-3 text-xs text-[var(--text-muted)] vibe-surface-soft rounded-lg border">
+                                <strong className="text-[var(--text)]">Summary:</strong> {flowSummary}
                             </div>
                         )}
 
                         {mermaidCode && (
-                            <Suspense fallback={<div className="text-xs text-slate-400">Loading diagram renderer...</div>}>
-                                <MermaidDiagram code={mermaidCode} />
-                            </Suspense>
+                            <div className="space-y-2">
+                                <div className="flex justify-end">
+                                    <button
+                                        onClick={() => {
+                                            navigator.clipboard.writeText(mermaidCode).then(() => {
+                                                setCopiedMermaid(true);
+                                                setTimeout(() => setCopiedMermaid(false), 1500);
+                                            });
+                                        }}
+                                        className="text-[11px] font-semibold text-[var(--primary)] hover:underline"
+                                    >
+                                        {copiedMermaid ? '✓ Copied Mermaid' : 'Copy Mermaid Source'}
+                                    </button>
+                                </div>
+                                <Suspense fallback={<div className="text-xs text-[var(--text-subtle)]">Loading diagram renderer…</div>}>
+                                    <MermaidDiagram code={mermaidCode} />
+                                </Suspense>
+                            </div>
                         )}
                     </div>
                 )}
 
-                {/* ═══ TAB 2: Human-Speak Debugger ═══════════════ */}
+                {/* ═══ TAB 2: Intelligent Debugger ═══════════════ */}
                 {activeTab === 2 && (
                     <div className="space-y-3">
-                        <p className="text-xs text-slate-500">
-                            Paste code with a bug. The AI will explain the error in plain English.
+                        <p className="text-xs text-[var(--text-muted)]">
+                            Execute Python/C++ in a sandbox or paste an error &amp; stack trace for plain-English diagnosis.
                         </p>
 
                         <textarea
-                            value={debugCode || (isFolder ? '' : nodeCode)}
+                            value={debugCode}
                             onChange={(e) => setDebugCode(e.target.value)}
                             placeholder={`x = [1, 2, 3]\nprint(x[99])`}
                             rows={8}
-                            className="w-full text-xs p-2 border border-slate-200 rounded-lg bg-slate-50 resize-none focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                            className="w-full text-xs p-2.5 vibe-input rounded-lg resize-none"
                             style={{ fontFamily: 'var(--font-mono)' }}
                         />
 
@@ -342,80 +418,110 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
                                 value={debugLine}
                                 onChange={(e) => setDebugLine(e.target.value)}
                                 placeholder="Line #"
-                                className="w-16 text-xs p-2 border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                                className="w-16 text-xs p-2 vibe-input rounded-lg"
                             />
                             <input
                                 value={debugError}
                                 onChange={(e) => setDebugError(e.target.value)}
-                                placeholder="Error message"
-                                className="flex-1 text-xs p-2 border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                                placeholder="Error message (optional)"
+                                className="flex-1 text-xs p-2 vibe-input rounded-lg"
                             />
                         </div>
-                        
+
                         <div className="grid grid-cols-2 gap-2">
                             <input
                                 value={debugEnvironment}
                                 onChange={(e) => setDebugEnvironment(e.target.value)}
-                                placeholder="Environment (e.g. Node 18, Windows)"
-                                className="text-xs p-2 border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                                placeholder="Environment"
+                                className="text-xs p-2 vibe-input rounded-lg"
                             />
                             <input
                                 value={debugStackTrace}
                                 onChange={(e) => setDebugStackTrace(e.target.value)}
-                                placeholder="Stack trace snippet"
-                                className="text-xs p-2 border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                                placeholder="Stack trace"
+                                className="text-xs p-2 vibe-input rounded-lg"
                             />
                             <input
                                 value={debugExpected}
                                 onChange={(e) => setDebugExpected(e.target.value)}
-                                placeholder="Expected Behavior"
-                                className="text-xs p-2 border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                                placeholder="Expected behavior"
+                                className="text-xs p-2 vibe-input rounded-lg"
                             />
                             <input
                                 value={debugActual}
                                 onChange={(e) => setDebugActual(e.target.value)}
-                                placeholder="Actual Behavior"
-                                className="text-xs p-2 border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                                placeholder="Actual behavior"
+                                className="text-xs p-2 vibe-input rounded-lg"
                             />
                         </div>
 
                         <button
                             onClick={handleDebugExplain}
                             disabled={debugLoading}
-                            className="w-full px-3 py-2 text-xs font-semibold text-white bg-gradient-to-r from-rose-500 to-orange-500 rounded-lg hover:shadow-md disabled:opacity-50 transition-all cursor-pointer"
+                            className="w-full px-3 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded-lg disabled:opacity-50 transition-colors cursor-pointer"
                         >
-                            {debugLoading ? '⏳ Analysing…' : '🐛 Explain This Bug'}
+                            {debugLoading ? 'Analysing…' : 'Diagnose & Explain'}
                         </button>
 
                         {debugResult && (
-                            <div className="space-y-2 animate-fadeIn">
-                                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200">
-                                    <p className="text-xs font-semibold text-rose-600 mb-1">🔥 Root Cause</p>
-                                    <p className="text-xs text-rose-800">{debugResult.root_cause}</p>
-                                </div>
-                                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                                    <p className="text-xs font-semibold text-slate-600 mb-1">💬 Explanation</p>
-                                    <p className="text-xs text-slate-800">{debugResult.explanation}</p>
-                                </div>
-                                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200">
-                                    <p className="text-xs font-semibold text-amber-600 mb-1">⚠️ Affected Code & Files</p>
-                                    <p className="text-xs text-amber-800">Code: {debugResult.affected_code}</p>
-                                    <p className="text-xs text-amber-800 mt-1">Files: {debugResult.related_files}</p>
+                            <div className="space-y-2.5 animate-fadeIn pt-1">
+                                {(debugResult.confidence || debugResult.concept) && (
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {debugResult.confidence && (
+                                            <span className="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-blue-500/15 text-[var(--primary)] border border-blue-500/25">
+                                                Confidence: {debugResult.confidence}
+                                            </span>
+                                        )}
+                                        {debugResult.concept && (
+                                            <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-violet-500/15 text-violet-400 border border-violet-500/25">
+                                                {debugResult.concept}
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
+
+                                {debugResult.root_cause && (
+                                    <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30">
+                                        <p className="text-[11px] font-bold text-rose-400 mb-1">Root Cause</p>
+                                        <p className="text-xs text-[var(--text)]">{debugResult.root_cause}</p>
+                                    </div>
+                                )}
+
+                                <div className="p-3 rounded-lg vibe-surface-soft border">
+                                    <p className="text-[11px] font-bold text-[var(--text-subtle)] mb-1">Explanation</p>
+                                    <p className="text-xs text-[var(--text)] whitespace-pre-wrap leading-relaxed">{debugResult.explanation}</p>
                                 </div>
 
+                                {debugResult.stdout && (
+                                    <div className="p-3 rounded-lg bg-[#0b1019] border border-[var(--border)]">
+                                        <p className="text-[10px] font-bold uppercase text-[var(--text-subtle)] mb-1">Sandbox stdout</p>
+                                        <pre className="text-xs text-emerald-400 whitespace-pre-wrap" style={{ fontFamily: 'var(--font-mono)' }}>
+                                            {debugResult.stdout}
+                                        </pre>
+                                    </div>
+                                )}
+
+                                {(debugResult.affected_code || debugResult.related_files) && (
+                                    <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30">
+                                        <p className="text-[11px] font-bold text-amber-400 mb-1">Affected Code &amp; Files</p>
+                                        {debugResult.affected_code && <p className="text-xs text-[var(--text-muted)]">Code: {debugResult.affected_code}</p>}
+                                        {debugResult.related_files && <p className="text-xs text-[var(--text-muted)] mt-1">Files: {debugResult.related_files}</p>}
+                                    </div>
+                                )}
+
                                 {debugResult.fixSuggestion && (
-                                    <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
-                                        <p className="text-xs font-semibold text-emerald-600 mb-1">✅ Suggested Fix</p>
-                                        <pre className="text-xs text-emerald-800 whitespace-pre-wrap" style={{ fontFamily: 'var(--font-mono)' }}>
+                                    <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30">
+                                        <p className="text-[11px] font-bold text-emerald-400 mb-1">Suggested Fix</p>
+                                        <pre className="text-xs text-[var(--text)] whitespace-pre-wrap" style={{ fontFamily: 'var(--font-mono)' }}>
                                             {debugResult.fixSuggestion}
                                         </pre>
                                     </div>
                                 )}
 
                                 {debugResult.test_recommendation && (
-                                    <div className="p-3 rounded-lg bg-sky-50 border border-sky-200">
-                                        <p className="text-xs font-semibold text-sky-600 mb-1">🧪 Test Recommendation</p>
-                                        <p className="text-xs text-sky-800">{debugResult.test_recommendation}</p>
+                                    <div className="p-3 rounded-lg bg-sky-500/10 border border-sky-500/30">
+                                        <p className="text-[11px] font-bold text-sky-400 mb-1">Test Recommendation</p>
+                                        <p className="text-xs text-[var(--text-muted)]">{debugResult.test_recommendation}</p>
                                     </div>
                                 )}
                             </div>
@@ -423,83 +529,91 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
                     </div>
                 )}
 
-                {/* ═══ TAB 3: AI Copilot (Refactor/Tests/Docs) ════════ */}
+                {/* ═══ TAB 3: AI Copilot ═════════════════════════ */}
                 {activeTab === 3 && (
                     <div className="space-y-3">
                         {!isFolder && (
-                            <div className="grid grid-cols-3 gap-2 mb-4">
-                                <button onClick={() => handleAITool('tests')} disabled={refactorLoading} className="py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold rounded border border-indigo-200 transition-colors disabled:opacity-50">🧪 Add Tests</button>
-                                <button onClick={() => handleAITool('docs')} disabled={refactorLoading} className="py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold rounded border border-emerald-200 transition-colors disabled:opacity-50">📖 Add Docs</button>
-                                <button onClick={() => handleAITool('cleanup')} disabled={refactorLoading} className="py-2 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded border border-sky-200 transition-colors disabled:opacity-50">🧹 Cleanup</button>
+                            <div className="grid grid-cols-3 gap-2">
+                                <button onClick={() => handleAITool('tests')} disabled={refactorLoading} className="py-2 vibe-btn-secondary text-xs font-semibold rounded-lg disabled:opacity-50">Add Tests</button>
+                                <button onClick={() => handleAITool('docs')} disabled={refactorLoading} className="py-2 vibe-btn-secondary text-xs font-semibold rounded-lg disabled:opacity-50">Add Docs</button>
+                                <button onClick={() => handleAITool('cleanup')} disabled={refactorLoading} className="py-2 vibe-btn-secondary text-xs font-semibold rounded-lg disabled:opacity-50">Cleanup</button>
                             </div>
                         )}
 
-                        <form onSubmit={handleRefactor} className="mb-4 space-y-2">
-                            <label className="block text-sm font-semibold text-slate-700">Custom Prompt</label>
+                        <form onSubmit={handleRefactor} className="space-y-2">
+                            <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-subtle)]">Refactor Prompt</label>
                             <textarea
                                 value={refactorPrompt}
                                 onChange={(e) => setRefactorPrompt(e.target.value)}
-                                placeholder="e.g. 'Extract this logic into a separate file', or 'Add robust error handling...'"
-                                className="w-full h-20 p-2 text-sm bg-slate-50 border border-slate-300 rounded-lg outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400 resize-none"
+                                placeholder="e.g. Extract validation logic into a helper function…"
+                                className="w-full h-20 p-2.5 text-xs vibe-input rounded-lg resize-none"
                             />
                             <button
                                 type="submit"
-                                disabled={refactorLoading || !refactorPrompt.trim() || !workspaceId}
-                                className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg disabled:opacity-50 transition-colors"
+                                disabled={refactorLoading || !refactorPrompt.trim() || !workspaceId || isFolder}
+                                className="w-full py-2 bg-[var(--primary-strong)] hover:opacity-90 text-white text-xs font-semibold rounded-lg disabled:opacity-50 transition-opacity"
                             >
-                                {refactorLoading ? 'Analyzing Workspace...' : 'Generate Plan'}
+                                {refactorLoading ? 'Analyzing Workspace…' : 'Generate Refactor Plan'}
                             </button>
                         </form>
 
                         {refactorError && (
-                            <div className="p-3 mb-4 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg">
+                            <div className="p-3 text-xs text-rose-300 bg-rose-500/15 border border-rose-500/30 rounded-lg">
                                 {refactorError}
                             </div>
                         )}
-                        
+
                         {applySuccess && (
-                            <div className="p-3 mb-4 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg">
+                            <div className="p-3 text-xs text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 rounded-lg">
                                 ✓ {applySuccess}
                             </div>
                         )}
 
                         {refactorResult && !applySuccess && (
-                            <div className="animate-fadeIn">
-                                <h3 className="text-sm font-bold text-slate-800 mb-2 border-b border-slate-200 pb-1">AI Explanation</h3>
-                                <div className="text-sm text-slate-600 mb-4 prose prose-sm prose-slate">
-                                    <ReactMarkdown>{refactorResult.explanation}</ReactMarkdown>
-                                </div>
-                                
-                                <h3 className="text-sm font-bold text-slate-800 mb-2 border-b border-slate-200 pb-1">Proposed File Changes ({refactorResult.patches?.length || 0})</h3>
-                                {refactorResult.patches?.map((patch, idx) => (
-                                    <div key={idx} className="mb-4 border border-slate-200 rounded-lg overflow-hidden">
-                                        <div className="bg-slate-100 px-3 py-1 text-xs font-mono font-semibold border-b border-slate-200">
-                                            {patch.file_path}
-                                        </div>
-                                        <div className="max-h-64 overflow-y-auto bg-slate-900 p-3">
-                                            <pre className="text-xs font-mono text-emerald-400 m-0">
-                                                {patch.new_content}
-                                            </pre>
-                                        </div>
+                            <div className="animate-fadeIn space-y-3 pt-1">
+                                <div className="vibe-surface-soft border rounded-lg p-3">
+                                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-subtle)] mb-1.5">Plan Explanation</h3>
+                                    <div className="text-xs text-[var(--text)] prose prose-sm max-w-none">
+                                        <ReactMarkdown>{refactorResult.explanation}</ReactMarkdown>
                                     </div>
-                                ))}
-                                
-                                <div className="mt-4 flex gap-2">
-                                    <button
-                                        onClick={handleApplyPatches}
-                                        disabled={applyLoading}
-                                        className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg disabled:opacity-50 transition-colors"
-                                    >
-                                        {applyLoading ? 'Applying...' : 'Apply Patches & Snapshot'}
-                                    </button>
-                                    <button
-                                        onClick={() => setRefactorResult(null)}
-                                        disabled={applyLoading}
-                                        className="py-2 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-semibold rounded-lg disabled:opacity-50 transition-colors"
-                                    >
-                                        Discard
-                                    </button>
                                 </div>
+
+                                {refactorResult.patches?.length > 0 && (
+                                    <>
+                                        <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-subtle)]">
+                                            Proposed Changes ({refactorResult.patches.length})
+                                        </h3>
+                                        {refactorResult.patches.map((patch, idx) => (
+                                            <div key={idx} className="border border-[var(--border)] rounded-lg overflow-hidden">
+                                                <div className="vibe-surface-soft px-3 py-1.5 text-[11px] font-mono font-semibold border-b border-[var(--border)] text-[var(--text)]">
+                                                    {patch.file_path}
+                                                </div>
+                                                <div className="max-h-60 overflow-y-auto bg-[#0b1019] p-3">
+                                                    <pre className="text-[11px] font-mono text-emerald-300 m-0">
+                                                        {patch.new_content}
+                                                    </pre>
+                                                </div>
+                                            </div>
+                                        ))}
+
+                                        <div className="flex gap-2">
+                                            <button
+                                                onClick={handleApplyPatches}
+                                                disabled={applyLoading}
+                                                className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg disabled:opacity-50"
+                                            >
+                                                {applyLoading ? 'Applying…' : 'Apply & Create Snapshot'}
+                                            </button>
+                                            <button
+                                                onClick={() => setRefactorResult(null)}
+                                                disabled={applyLoading}
+                                                className="py-2 px-3 vibe-btn-secondary text-xs font-semibold rounded-lg disabled:opacity-50"
+                                            >
+                                                Discard
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         )}
                     </div>
@@ -508,36 +622,35 @@ export default function DetailsTabs({ node, workspaceId, onReload }) {
                 {/* ═══ TAB 4: Impact Analysis ══════════════════════════ */}
                 {activeTab === 4 && (
                     <div className="space-y-3">
-                        <p className="text-xs text-slate-500">
-                            See which files in the workspace depend on this file. Useful before refactoring.
+                        <p className="text-xs text-[var(--text-muted)]">
+                            Identify every module that transitively imports this file before modifying it.
                         </p>
 
                         <button
                             onClick={handleImpactAnalysis}
-                            disabled={impactLoading}
-                            className="w-full px-3 py-2 text-xs font-semibold text-white bg-gradient-to-r from-sky-500 to-indigo-500 rounded-lg hover:shadow-md disabled:opacity-50 transition-all cursor-pointer"
+                            disabled={impactLoading || isFolder}
+                            className="w-full px-3 py-2 text-xs font-semibold text-white bg-[var(--primary-strong)] rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer"
                         >
-                            {impactLoading ? '⏳ Analysing…' : '🔍 Analyze Impact'}
+                            {impactLoading ? 'Analysing…' : 'Analyze Blast Radius'}
                         </button>
 
                         {impactError && (
-                            <div className="p-2 text-xs text-red-600 bg-red-50 rounded-lg border border-red-200">
-                                ⚠️ {impactError}
+                            <div className="p-2.5 text-xs text-rose-300 bg-rose-500/15 rounded-lg border border-rose-500/30">
+                                {impactError}
                             </div>
                         )}
 
                         {impactResult && (
-                            <div className="animate-fadeIn mt-4 space-y-2">
-                                <h3 className="text-sm font-bold text-slate-700">Files impacted by changes to this file:</h3>
+                            <div className="animate-fadeIn mt-2 space-y-2">
+                                <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-subtle)]">Impacted Files</h3>
                                 {impactResult.impacted_files?.length === 0 ? (
-                                    <div className="p-3 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-lg border border-emerald-200">
-                                        ✅ No other files depend on this file.
+                                    <div className="p-3 bg-emerald-500/10 text-emerald-400 text-xs font-semibold rounded-lg border border-emerald-500/25">
+                                        No other files depend on this module.
                                     </div>
                                 ) : (
-                                    <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
+                                    <div className="vibe-surface border rounded-lg divide-y divide-[var(--border)] overflow-hidden">
                                         {impactResult.impacted_files?.map((file, idx) => (
-                                            <div key={idx} className="p-2 border-b border-slate-100 last:border-b-0 text-xs font-mono text-slate-700 hover:bg-slate-50 flex items-center gap-2">
-                                                <span className="text-sky-500">📄</span>
+                                            <div key={idx} className="p-2.5 text-xs font-mono text-[var(--text)]">
                                                 {file}
                                             </div>
                                         ))}

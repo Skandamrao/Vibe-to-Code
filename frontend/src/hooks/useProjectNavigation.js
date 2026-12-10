@@ -7,6 +7,19 @@
 
 import { useState, useCallback, useMemo } from 'react';
 import mockProjectTree from '../data/mockProjectTree';
+import { getWorkspaceTree } from '../services/api';
+
+function findNodeByPath(node, path) {
+    if (!node || !path) return null;
+    if (node.path === path) return node;
+    if (node.children) {
+        for (const child of node.children) {
+            const match = findNodeByPath(child, path);
+            if (match) return match;
+        }
+    }
+    return null;
+}
 
 /**
  * @returns {{
@@ -82,6 +95,19 @@ export default function useProjectNavigation() {
         [],
     );
 
+    // ── Reload current workspace tree (e.g. after patch/rollback) ──
+    const reloadWorkspace = useCallback(async () => {
+        if (!workspaceId) return;
+        const freshTree = await getWorkspaceTree(workspaceId);
+        setTree(freshTree);
+        setCurrentRoot((prev) => findNodeByPath(freshTree, prev?.path) || freshTree);
+        setSelectedNode((prev) => findNodeByPath(freshTree, prev?.path) || freshTree);
+        setPathStack((prev) => {
+            const next = prev.map((n) => findNodeByPath(freshTree, n.path)).filter(Boolean);
+            return next.length ? next : [freshTree];
+        });
+    }, [workspaceId]);
+
     // ── Breadcrumb items ────────────────────────────────────────
     const breadcrumbs = useMemo(
         () => pathStack.map((node, i) => ({ ...node, depth: i })),
@@ -97,6 +123,7 @@ export default function useProjectNavigation() {
         isLoaded,
         workspaceId,
         loadProject,
+        reloadWorkspace,
         selectNode,
         drillInto,
         navigateTo,

@@ -45,22 +45,22 @@ async def analyze_project(req: AnalyzeRequest):
     Walk the tree and enhance each file with flowchart + summary.
     """
     try:
-        enhanced = _enhance_tree(req.projectTree)
+        enhanced = await _enhance_tree(req.projectTree)
         return AnalyzeResponse(tree=enhanced)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
-def _enhance_tree(node: FileNode) -> FileNode:
+async def _enhance_tree(node: FileNode) -> FileNode:
     """Recursively enhance file nodes."""
     data = node.model_dump()
 
     if node.type == "file" and node.code and node.language:
-        result = generate_flowchart(node.code, node.language)
+        result = await generate_flowchart(node.code, node.language)
         data["logicSummary"] = result["summary"]
         data["mermaidDiagram"] = result["mermaidCode"]
 
     if node.children:
-        data["children"] = [_enhance_tree(child) for child in node.children]
+        data["children"] = [await _enhance_tree(child) for child in node.children]
 
     return FileNode(**data)

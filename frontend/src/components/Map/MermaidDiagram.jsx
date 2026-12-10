@@ -8,7 +8,6 @@ import { useEffect, useRef, useState, useId } from 'react';
 import mermaid from 'mermaid';
 import { createPortal } from 'react-dom';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
-import html2canvas from 'html2canvas';
 
 mermaid.initialize({
     startOnLoad: false,
@@ -56,6 +55,7 @@ export default function MermaidDiagram({ code }) {
         e.stopPropagation();
         if (!modalRef.current) return;
         try {
+            const { default: html2canvas } = await import('html2canvas');
             const canvas = await html2canvas(modalRef.current, { backgroundColor: null });
             const link = document.createElement('a');
             link.download = 'logic-map.png';
@@ -84,7 +84,7 @@ export default function MermaidDiagram({ code }) {
         <>
             {/* ── Small Preview in Panel ─────────────────── */}
             <div
-                className="group relative overflow-hidden bg-white rounded-lg border border-slate-200 cursor-zoom-in hover:shadow-md transition-all"
+                className="group relative overflow-hidden bg-white rounded-lg border border-[var(--border)] cursor-zoom-in hover:shadow-md transition-all"
                 onClick={() => setIsOpen(true)}
             >
                 <div
@@ -94,38 +94,38 @@ export default function MermaidDiagram({ code }) {
                 />
 
                 {/* Hover Hint */}
-                <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                    <span className="bg-white/90 text-slate-700 text-xs font-medium px-2 py-1 rounded shadow-sm">
-                        🔍 Click to enlarge
+                <div className="absolute inset-0 bg-black/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
+                    <span className="vibe-surface border text-[var(--text)] text-xs font-medium px-2.5 py-1 rounded-md shadow-sm">
+                        Click to enlarge
                     </span>
                 </div>
             </div>
 
             {/* ── Fullscreen Modal ───────────────────────── */}
             {isOpen && createPortal(
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/80 backdrop-blur-sm animate-fadeIn p-4 md:p-8"
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center vibe-modal-backdrop animate-fadeIn p-4 md:p-8"
                     onClick={() => setIsOpen(false)}>
 
                     <div
-                        className="bg-white rounded-xl shadow-2xl relative w-full h-full max-w-6xl max-h-[90vh] flex flex-col overflow-hidden animate-scaleIn"
+                        className="vibe-modal-card rounded-xl relative w-full h-full max-w-6xl max-h-[90vh] flex flex-col overflow-hidden animate-scaleIn"
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* Header / Toolbar */}
-                        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/50">
-                            <h3 className="text-sm font-semibold text-slate-700">Logic Map</h3>
+                        <div className="flex items-center justify-between px-4 py-3 vibe-modal-header">
+                            <h3 className="text-sm font-semibold text-[var(--text)]">Logic Map</h3>
                             <div className="flex items-center gap-2">
                                 <button
                                     onClick={handleExport}
-                                    className="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors"
+                                    className="px-3 py-1.5 text-xs font-semibold text-white bg-[var(--primary-strong)] hover:opacity-90 rounded-lg transition-opacity"
                                 >
-                                    ⬇️ Export PNG
+                                    Export PNG
                                 </button>
                                 <button
                                     onClick={() => setIsOpen(false)}
-                                    className="p-1.5 hover:bg-slate-200 rounded-full text-slate-500 transition-colors"
+                                    className="p-1.5 rounded-lg vibe-btn-ghost transition-colors"
                                     title="Close (Esc)"
                                 >
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
                                 </button>
                             </div>
                         </div>

@@ -25,6 +25,7 @@ class ASTAnalysisResult(BaseModel):
 python_parser = tree_sitter.Parser(tree_sitter.Language(tree_sitter_python.language()))
 js_parser = tree_sitter.Parser(tree_sitter.Language(tree_sitter_javascript.language()))
 ts_parser = tree_sitter.Parser(tree_sitter.Language(tree_sitter_typescript.language_typescript()))
+tsx_parser = tree_sitter.Parser(tree_sitter.Language(tree_sitter_typescript.language_tsx()))
 
 def parse_code(code: str, language: str) -> ASTAnalysisResult:
     """Parse source code to extract structural elements and basic metrics."""
@@ -38,8 +39,10 @@ def parse_code(code: str, language: str) -> ASTAnalysisResult:
         parser = python_parser
     elif language in ('javascript', 'jsx'):
         parser = js_parser
-    elif language in ('typescript', 'tsx'):
+    elif language == 'typescript':
         parser = ts_parser
+    elif language == 'tsx':
+        parser = tsx_parser
         
     if not parser or not code:
         return result
