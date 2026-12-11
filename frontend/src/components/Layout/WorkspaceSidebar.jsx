@@ -51,7 +51,9 @@ export default function WorkspaceSidebar({
             aria-label="Workspace navigation"
         >
             <div className="sidebar-project">
-                <div className="project-mark" aria-hidden="true">V</div>
+                <div className="project-mark" aria-hidden="true">
+                    <img src="/logo-mark.png" alt="" className="project-mark-img" />
+                </div>
                 {!isCollapsed && (
                     <div className="min-w-0">
                         <div className="project-title">Vibe-To-Code</div>

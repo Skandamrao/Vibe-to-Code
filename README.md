@@ -1,5 +1,11 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="frontend/public/logo-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="frontend/public/logo-light.png" />
+  <img alt="Vibe-To-Code Logic Visualizer" src="frontend/public/logo-light.png" height="56" />
+</picture>
+
 # ⚡ Vibe-To-Code Logic Visualizer
 
 ### *AI-Powered Programming Logic Visualisation and Intelligent Debugging Assistant*

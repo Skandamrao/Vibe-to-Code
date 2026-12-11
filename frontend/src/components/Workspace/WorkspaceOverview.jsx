@@ -136,6 +136,10 @@ export default function WorkspaceOverview({
         return (
             <main className="overview-empty">
                 <div className="overview-empty-panel">
+                    <div className="brand-wordmark-wrap">
+                        <img src="/logo-dark.png" alt="Vibe-To-Code Logic Visualizer" className="brand-wordmark brand-wordmark--dark" />
+                        <img src="/logo-light.png" alt="Vibe-To-Code Logic Visualizer" className="brand-wordmark brand-wordmark--light" />
+                    </div>
                     <div className="eyebrow">Vibe-To-Code Logic Visualizer</div>
                     <h1>AI-Powered Programming Logic Visualisation and Intelligent Debugging Assistant</h1>
                     <p>
