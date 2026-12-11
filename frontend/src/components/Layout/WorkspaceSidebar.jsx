@@ -44,13 +44,19 @@ export default function WorkspaceSidebar({
     isCollapsed,
     onNavigate,
     onLoadProject,
+    onShowLanding,
 }) {
     return (
         <aside
             className={`workspace-sidebar ${isCollapsed ? 'workspace-sidebar--collapsed' : ''}`}
             aria-label="Workspace navigation"
         >
-            <div className="sidebar-project">
+            <button
+                type="button"
+                className="sidebar-project w-full text-left hover:opacity-85 transition-opacity"
+                onClick={onShowLanding}
+                title="Back to Landing Page"
+            >
                 <div className="project-mark" aria-hidden="true">
                     <img src="/logo-mark.png" alt="" className="project-mark-img" />
                 </div>
@@ -60,7 +66,7 @@ export default function WorkspaceSidebar({
                         <div className="project-subtitle">{isLoaded ? 'Logic Visualizer' : 'Ready to import'}</div>
                     </div>
                 )}
-            </div>
+            </button>
 
             <button className="sidebar-primary" onClick={onLoadProject}>
                 <PlusIcon size={15} />

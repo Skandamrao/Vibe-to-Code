@@ -25,30 +25,29 @@ export default function AppLayout({
     breadcrumbs,
     isLoaded,
     workspaceId,
+    initialView = 'overview',
+    initialImportOpen = false,
+    theme = 'dark',
+    onToggleTheme,
+    onShowLanding,
     onLoadProject,
     onReload,
     onSelect,
     onDrillInto,
     onNavigate,
 }) {
-    const [activeView, setActiveView] = useState('overview');
+    const [activeView, setActiveView] = useState(initialView);
     const [liveInitialFile, setLiveInitialFile] = useState(null);
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [panelOpen, setPanelOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
-    const [importOpen, setImportOpen] = useState(false);
+    const [importOpen, setImportOpen] = useState(initialImportOpen);
     const [searchOpen, setSearchOpen] = useState(false);
     const [commandOpen, setCommandOpen] = useState(false);
     const [globalChatOpen, setGlobalChatOpen] = useState(false);
     const [healthOpen, setHealthOpen] = useState(false);
     const [apiExplorerOpen, setApiExplorerOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const [theme, setTheme] = useState(() => localStorage.getItem('vibe_theme') || 'dark');
-
-    useEffect(() => {
-        document.documentElement.dataset.theme = theme;
-        localStorage.setItem('vibe_theme', theme);
-    }, [theme]);
 
     useEffect(() => {
         const handleKeyDown = (event) => {
@@ -139,12 +138,13 @@ export default function AppLayout({
         { id: 'health', label: 'Open Health Center', section: 'Analysis', action: () => setHealthOpen(true), disabled: !isLoaded, keywords: 'security dependency package architecture cycles' },
         { id: 'apis', label: 'Open API Explorer', section: 'Analysis', action: () => setApiExplorerOpen(true), disabled: !isLoaded, keywords: 'routes endpoints controllers' },
         { id: 'history', label: 'Open Snapshot History', section: 'System', action: () => setHistoryOpen(true), disabled: !isLoaded, keywords: 'rollback snapshots refactor' },
-        { id: 'theme', label: 'Toggle Theme', section: 'System', action: () => setTheme((value) => value === 'dark' ? 'light' : 'dark'), keywords: 'dark light appearance' },
+        { id: 'theme', label: 'Toggle Theme', section: 'System', action: onToggleTheme, keywords: 'dark light appearance' },
+        { id: 'landing', label: 'Back to Landing Page', section: 'System', action: onShowLanding, keywords: 'home intro welcome landing' },
         { id: 'settings', label: 'Open Settings', section: 'System', action: () => setSettingsOpen(true), keywords: 'ignored dirs file size' },
-    ], [isLoaded]);
+    ], [isLoaded, onShowLanding, onToggleTheme]);
 
     return (
-        <div className="app-shell">
+        <div className="app-shell animate-fadeIn">
             <Suspense fallback={<SurfaceFallback />}>
                 {historyOpen && (
                     <HistoryPanel
@@ -181,7 +181,7 @@ export default function AppLayout({
                 onOpenSearch={() => setSearchOpen(true)}
                 onToggleGlobalChat={() => setGlobalChatOpen((value) => !value)}
                 onToggleSettings={() => setSettingsOpen(true)}
-                onToggleTheme={() => setTheme((value) => value === 'dark' ? 'light' : 'dark')}
+                onToggleTheme={onToggleTheme}
             />
 
             <Suspense fallback={<SurfaceFallback />}>
@@ -205,6 +205,7 @@ export default function AppLayout({
                     isCollapsed={sidebarCollapsed}
                     onNavigate={handleNavigate}
                     onLoadProject={() => setImportOpen(true)}
+                    onShowLanding={onShowLanding}
                 />
 
                 <section className="workspace-main">
