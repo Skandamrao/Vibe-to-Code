@@ -381,3 +381,39 @@ async def test_production_system_and_spa_guards(client):
     finally:
         set_gemini_api_key(orig_key, persist=False)
         reset_ai_client()
+
+    # Contact & Service Feedback endpoints persist cleanly in SQLite
+    bad_contact = await client.post(
+        "/api/system/contact",
+        json={"name": "Alex", "email": "not-an-email", "message": "Hello there"},
+    )
+    assert bad_contact.status_code == 400
+
+    contact_resp = await client.post(
+        "/api/system/contact",
+        json={
+            "name": "Alex Rivera",
+            "email": "alex@cognivis.dev",
+            "organization": "Cognivis Lab",
+            "message": "Interested in integrating AST visualizations into our coursework.",
+        },
+    )
+    assert contact_resp.status_code == 200
+    assert contact_resp.json()["status"] == "received"
+
+    fb_resp = await client.post(
+        "/api/system/feedback",
+        json={
+            "name": "Evaluator",
+            "rating": 5,
+            "category": "Live Code Studio",
+            "comment": "Clean AST flowcharts and fast offline debugger.",
+        },
+    )
+    assert fb_resp.status_code == 200
+    assert fb_resp.json()["rating"] == 5
+
+    fb_list = await client.get("/api/system/feedback")
+    assert fb_list.status_code == 200
+    assert fb_list.json()["total"] == 1
+    assert fb_list.json()["average_rating"] == 5.0

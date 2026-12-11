@@ -328,3 +328,35 @@ export async function updateGeminiApiKey(apiKey, { persist = true, verify = true
     }
     return res.json();
 }
+
+export async function submitContact(payload) {
+    const res = await fetch(`${API_BASE}/api/system/contact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Unable to submit contact inquiry (${res.status})`);
+    }
+    return res.json();
+}
+
+export async function submitFeedback(payload) {
+    const res = await fetch(`${API_BASE}/api/system/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Unable to submit feedback (${res.status})`);
+    }
+    return res.json();
+}
+
+export async function getRecentFeedback() {
+    const res = await fetch(`${API_BASE}/api/system/feedback`);
+    if (!res.ok) throw new Error(`Failed to fetch feedback summary (${res.status})`);
+    return res.json();
+}

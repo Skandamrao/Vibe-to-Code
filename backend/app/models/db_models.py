@@ -71,3 +71,25 @@ class CodeChunk(Base):
     embedding = Column(Text)  # JSON serialized array of floats
 
 
+class ContactMessage(Base):
+    __tablename__ = "contact_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(120), nullable=False)
+    email = Column(String(180), nullable=False)
+    organization = Column(String(160), default="")
+    message = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class ServiceFeedback(Base):
+    __tablename__ = "service_feedback"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(120), default="Anonymous")
+    rating = Column(Integer, nullable=False)
+    category = Column(String(80), default="General Experience")
+    comment = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
