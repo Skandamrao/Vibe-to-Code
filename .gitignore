@@ -38,3 +38,7 @@ vibe.db
 backend/vibe.db
 *.sqlite
 *.sqlite3
+
+backend/vibe.db
+*.sqlite
+*.sqlite3

@@ -12,6 +12,7 @@ import hashlib
 import time
 from cachetools import TTLCache
 
+from app.config import get_effective_gemini_key
 from app.services.ast_parser import parse_code
 from app.services.flowchart import generate_flowchart
 from app.services.python_ast_flowchart import build_python_ast_flowchart
@@ -22,6 +23,12 @@ CACHE_MAXSIZE = 500
 CACHE_TTL_SECONDS = 300
 
 _analysis_cache: TTLCache = TTLCache(maxsize=CACHE_MAXSIZE, ttl=CACHE_TTL_SECONDS)
+
+
+def clear_live_cache() -> None:
+    """Invalidate cached live studio analyses (e.g. when API key changes)."""
+    _analysis_cache.clear()
+
 
 CODE_TUTOR_SYSTEM_PROMPT = """
 You are a friendly Computer Science Teaching Assistant and Code Tutor.
@@ -34,7 +41,8 @@ Keep the explanation concise, accurate, and easy to understand.
 
 
 def _make_cache_key(code: str, language: str, include_ai: bool) -> str:
-    payload = f"{language.lower().strip()}::{int(include_ai)}::{code}"
+    key_tag = hashlib.md5(get_effective_gemini_key().encode("utf-8")).hexdigest()[:8]
+    payload = f"{language.lower().strip()}::{int(include_ai)}::{key_tag}::{code}"
     return hashlib.md5(payload.encode("utf-8")).hexdigest()
 
 

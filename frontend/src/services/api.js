@@ -309,3 +309,22 @@ export async function runSandboxCode(code, language, testInput = '') {
     }
     return res.json();
 }
+
+export async function getAiStatus() {
+    const res = await fetch(`${API_BASE}/api/system/ai-status`);
+    if (!res.ok) throw new Error(`AI status error: ${res.status}`);
+    return res.json();
+}
+
+export async function updateGeminiApiKey(apiKey, { persist = true, verify = true } = {}) {
+    const res = await fetch(`${API_BASE}/api/system/ai-key`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ api_key: apiKey, persist, verify }),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `API key update error: ${res.status}`);
+    }
+    return res.json();
+}

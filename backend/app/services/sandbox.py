@@ -42,6 +42,13 @@ def _run_python(code: str, test_input: str, timeout: int) -> dict:
         f.flush()
         tmp_path = f.name
 
+    sandbox_env = {
+        "PATH": os.environ.get("PATH", ""),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    if os.environ.get("SYSTEMROOT"):
+        sandbox_env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
+
     try:
         result = subprocess.run(
             [sys.executable, "-u", tmp_path],
@@ -50,10 +57,7 @@ def _run_python(code: str, test_input: str, timeout: int) -> dict:
             timeout=timeout,
             input=test_input if test_input else None,
             cwd=tempfile.gettempdir(),
-            env={
-                "PATH": os.environ.get("PATH", ""),
-                "PYTHONDONTWRITEBYTECODE": "1",
-            },
+            env=sandbox_env,
         )
         return {
             "stdout": result.stdout[:5000],

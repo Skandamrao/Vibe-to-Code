@@ -52,8 +52,13 @@ async def client(test_db):
 async def test_health(client):
     resp = await client.get("/health")
     assert resp.status_code == 200
+    assert resp.headers.get("x-content-type-options") == "nosniff"
+    assert resp.headers.get("x-frame-options") == "SAMEORIGIN"
     data = resp.json()
     assert data["status"] == "ok"
+    assert data["version"] == "2.0.0"
+    assert "ai_configured" in data
+    assert "frontend_served" in data
     assert "timestamp" in data
 
 
@@ -345,3 +350,34 @@ async def test_live_analyze_ast_cache_and_sandbox(client):
     assert run_res.status_code == 200
     assert run_res.json()["returncode"] == 0
     assert "Even" in run_res.json()["stdout"]
+
+
+@pytest.mark.anyio
+async def test_production_system_and_spa_guards(client):
+    from app.config import get_effective_gemini_key, set_gemini_api_key
+    from app.utils.ai_client import reset_ai_client
+
+    # Unknown API routes must return 404 JSON, never HTML SPA fallback
+    missing_api = await client.get("/api/nonexistent/route")
+    assert missing_api.status_code == 404
+    assert missing_api.json()["detail"] == "API endpoint not found."
+
+    # AI status endpoint never leaks raw keys
+    orig_key = get_effective_gemini_key()
+    try:
+        st_resp = await client.get("/api/system/ai-status")
+        assert st_resp.status_code == 200
+        assert "status" in st_resp.json()
+
+        upd = await client.post(
+            "/api/system/ai-key",
+            json={"api_key": "AIzaTestKeyForUnitTest1234", "persist": False, "verify": False},
+        )
+        assert upd.status_code == 200
+        body = upd.json()
+        assert body["configured"] is True
+        assert "AIzaTestKeyForUnitTest1234" not in str(body)
+        assert body["key_preview"] == "AIza••••1234"
+    finally:
+        set_gemini_api_key(orig_key, persist=False)
+        reset_ai_client()

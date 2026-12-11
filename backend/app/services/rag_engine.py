@@ -6,11 +6,10 @@ import json
 import logging
 import re
 import numpy as np
-from google import genai
 from sqlalchemy.orm import Session
 
-from app.config import settings
 from app.models.db_models import CodeChunk, WorkspaceFile
+from app.utils.ai_client import get_gemini_client
 
 logger = logging.getLogger(__name__)
 
@@ -18,15 +17,6 @@ logger = logging.getLogger(__name__)
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 200
 EMBEDDING_DIM = 768
-
-_client = None
-
-
-def _get_client():
-    global _client
-    if _client is None and settings.gemini_api_key:
-        _client = genai.Client(api_key=settings.gemini_api_key)
-    return _client
 
 
 def chunk_text(text: str, size: int, overlap: int):
@@ -46,7 +36,7 @@ def embed_texts(texts: list[str], task_type: str = "RETRIEVAL_DOCUMENT"):
     if not texts:
         return []
 
-    client = _get_client()
+    client = get_gemini_client()
     if client is None:
         return [[0.0] * EMBEDDING_DIM for _ in texts]
 
